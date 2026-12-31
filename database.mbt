@@ -44,6 +44,37 @@ pub fn Database::get(self : Database, key : Bytes) -> Bytes? raise LmdbError {
 ///|
 /// Writes a batch of fixed-size duplicate values for one key in its own write
 /// transaction using `MDB_MULTIPLE`.
+///
+/// 完整示例：
+/// ```moonbit check
+/// test {
+///   let env = @moonlmdb.Environment::new()
+///   env.set_mapsize(4UL * 1024UL * 1024UL)
+///   env.set_max_dbs(4U)
+///   env.open(
+///     "/tmp/moon-lmdb-doc-fixed-batch.mdb",
+///     flags=@moonlmdb.EnvFlags::nosubdir() | @moonlmdb.EnvFlags::nosync(),
+///   )
+///   let nums = env.open_database(
+///     name="nums",
+///     flags=@moonlmdb.DbFlags::create() |
+///       @moonlmdb.DbFlags::dupsort() |
+///       @moonlmdb.DbFlags::dup_fixed(),
+///   )
+///   nums.clear()
+///   assert_eq(nums.put_fixed_dup_batch(b"k", [b"0001", b"0002", b"0003"]), 3)
+///   let txn = env.begin_read()
+///   let cur = txn.open_cursor(nums)
+///   assert_eq(cur.set(b"k"), Some((b"k", b"0001")))
+///   let batch = cur.get_fixed_dup_batch(4)
+///   assert_eq(batch.length(), 3)
+///   assert_eq(batch[0], b"0001")
+///   assert_true(cur.next_fixed_dup_batch(4).is_empty())
+///   cur.close()
+///   txn.abort()
+///   env.close()
+/// }
+/// ```
 pub fn Database::put_fixed_dup_batch(
   self : Database,
   key : Bytes,
@@ -66,6 +97,30 @@ pub fn Database::put_fixed_dup_batch(
 /// duplicate values: this convenience method does not use `MDB_MULTIPLE`.
 /// The transaction commits on success and rolls back on error. For fixed-size
 /// values prefer `put_fixed_dup_batch`, which uses `MDB_MULTIPLE`.
+///
+/// 完整示例：
+/// ```moonbit check
+/// test {
+///   let env = @moonlmdb.Environment::new()
+///   env.set_mapsize(4UL * 1024UL * 1024UL)
+///   env.set_max_dbs(4U)
+///   env.open(
+///     "/tmp/moon-lmdb-doc-var-batch.mdb",
+///     flags=@moonlmdb.EnvFlags::nosubdir() | @moonlmdb.EnvFlags::nosync(),
+///   )
+///   let tags = env.open_database(
+///     name="tags",
+///     flags=@moonlmdb.DbFlags::create() | @moonlmdb.DbFlags::dupsort(),
+///   )
+///   tags.clear()
+///   assert_eq(
+///     tags.put_var_dup_batch(b"fruit", [b"banana", b"apple", b"cherry"]),
+///     3,
+///   )
+///   assert_eq(tags.get_all_duplicates(b"fruit"), [b"apple", b"banana", b"cherry"])
+///   env.close()
+/// }
+/// ```
 pub fn Database::put_var_dup_batch(
   self : Database,
   key : Bytes,

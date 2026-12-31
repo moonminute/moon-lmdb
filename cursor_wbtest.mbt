@@ -203,7 +203,7 @@ test "fixed-size duplicate batch reads page through duplicates" {
       flags=DbFlags::create() | DbFlags::dupsort() | DbFlags::dup_fixed(),
     )
     env.write_transaction(fn(txn) raise {
-      for i = 0; i < 1200; i = i + 1 {
+      for i = 0; i < 20000; i = i + 1 {
         let value = Bytes::makei(4, j => {
           if j == 0 {
             b'\x00'
@@ -223,21 +223,29 @@ test "fixed-size duplicate batch reads page through duplicates" {
       assert_eq(cur.set(b"nums"), Some((b"nums", b"\x00\x00\x00\x00")))
       let first = cur.get_fixed_dup_batch(4)
       assert_true(first.length() > 0)
-      assert_true(first.length() < 1200)
+      assert_true(first.length() < 20000)
+      let first_len = first.length()
       let second = cur.next_fixed_dup_batch(4)
       assert_true(second.length() > 0)
-      assert_eq(first.length() + second.length(), 1200)
       assert_eq(first[0], b"\x00\x00\x00\x00")
-      assert_eq(second[second.length() - 1], b"\x00\x00\x04\xaf")
       let back = cur.prev_fixed_dup_batch(4)
-      assert_eq(back.length(), first.length())
+      assert_eq(back.length(), first_len)
       assert_eq(back[0], b"\x00\x00\x00\x00")
       let back_prev = cur.prev_fixed_dup_batch(4)
       assert_true(back_prev.is_empty())
-      let forward = cur.next_fixed_dup_batch(4)
-      assert_eq(forward.length(), second.length())
-      let exhausted = cur.next_fixed_dup_batch(4)
-      assert_true(exhausted.is_empty())
+      let mut total = first_len
+      let mut page = cur.next_fixed_dup_batch(4)
+      assert_eq(page.length(), second.length())
+      let mut last = page[page.length() - 1]
+      total += page.length()
+      page = cur.next_fixed_dup_batch(4)
+      while page.length() > 0 {
+        total += page.length()
+        last = page[page.length() - 1]
+        page = cur.next_fixed_dup_batch(4)
+      }
+      assert_eq(total, 20000)
+      assert_eq(last, b"\x00\x00\x4e\x1f")
       cur.close()
     })
     let plain = env.open_database(name="plain", flags=DbFlags::create())
@@ -306,5 +314,62 @@ test "fixed-size duplicate batch writes with MDB_MULTIPLE" {
     assert_eq(read_only.code(), ERR_READ_ONLY)
     cur.close()
     read_txn.abort()
+  })
+}
+
+///|
+test "cursor collects key prefix and range scans" {
+  with_env(fn(env, _dir) raise {
+    let db = env.open_database()
+    env.write_transaction(fn(txn) raise {
+      txn.put(db, b"a", b"1")
+      txn.put(db, b"ab", b"2")
+      txn.put(db, b"abc", b"3")
+      txn.put(db, b"b", b"4")
+      txn.put(db, b"ba", b"5")
+      txn.put(db, b"c", b"6")
+    })
+    env.read_transaction(fn(txn) raise {
+      let cur = txn.open_cursor(db)
+      assert_eq(pairs(cur.collect_prefix(b"ab")), [("ab", "2"), ("abc", "3")])
+      assert_eq(pairs(cur.collect_prefix(b"")), [
+        ("a", "1"),
+        ("ab", "2"),
+        ("abc", "3"),
+        ("b", "4"),
+        ("ba", "5"),
+        ("c", "6"),
+      ])
+      assert_eq(pairs(cur.collect_prefix(b"z")), [])
+      assert_eq(pairs(cur.collect_range(b"ab", end=b"c")), [
+        ("ab", "2"),
+        ("abc", "3"),
+        ("b", "4"),
+        ("ba", "5"),
+      ])
+      assert_eq(pairs(cur.collect_range(b"b")), [
+        ("b", "4"),
+        ("ba", "5"),
+        ("c", "6"),
+      ])
+      assert_eq(pairs(cur.collect_range(b"a", end=b"a")), [])
+      assert_eq(pairs(cur.collect_range(b"z")), [])
+      cur.close()
+    })
+    let tags = env.open_database(
+      name="tags",
+      flags=DbFlags::create() | DbFlags::dupsort(),
+    )
+    tags.put(b"fruit", b"apple")
+    tags.put(b"fruit", b"banana")
+    tags.put(b"veg", b"carrot")
+    env.read_transaction(fn(txn) raise {
+      let cur = txn.open_cursor(tags)
+      assert_eq(pairs(cur.collect_prefix(b"f")), [
+        ("fruit", "apple"),
+        ("fruit", "banana"),
+      ])
+      cur.close()
+    })
   })
 }

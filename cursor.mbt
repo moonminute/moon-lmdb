@@ -314,6 +314,36 @@ pub fn Cursor::delete(self : Cursor) -> Bool raise LmdbError {
 /// database LMDB ignores the flag and deletes the current single entry, just
 /// like `delete`. Raises LMDB `EINVAL` when the cursor is not positioned on an
 /// item.
+///
+/// 完整示例：
+/// ```moonbit check
+/// test {
+///   let env = @moonlmdb.Environment::new()
+///   env.set_mapsize(4UL * 1024UL * 1024UL)
+///   env.set_max_dbs(4U)
+///   env.open(
+///     "/tmp/moon-lmdb-doc-delete-dups.mdb",
+///     flags=@moonlmdb.EnvFlags::nosubdir() | @moonlmdb.EnvFlags::nosync(),
+///   )
+///   let tags = env.open_database(
+///     name="tags",
+///     flags=@moonlmdb.DbFlags::create() | @moonlmdb.DbFlags::dupsort(),
+///   )
+///   tags.clear()
+///   tags.put(b"fruit", b"apple")
+///   tags.put(b"fruit", b"banana")
+///   tags.put(b"veg", b"carrot")
+///   let txn = env.begin_write()
+///   let cur = txn.open_cursor(tags)
+///   assert_eq(cur.set(b"fruit"), Some((b"fruit", b"apple")))
+///   assert_true(cur.delete_all_duplicates())
+///   cur.close()
+///   txn.commit()
+///   assert_eq(tags.get(b"fruit"), None)
+///   assert_eq(tags.get(b"veg"), Some(b"carrot"))
+///   env.close()
+/// }
+/// ```
 pub fn Cursor::delete_all_duplicates(self : Cursor) -> Bool raise LmdbError {
   self.require_active()
   if self.txn.read_only {
@@ -407,6 +437,90 @@ pub fn Cursor::count(self : Cursor) -> UInt64 raise LmdbError {
 }
 
 ///|
+/// Collects all items whose key starts with `prefix` in cursor order.
+///
+/// Uses `seek(prefix)` (`MDB_SET_RANGE`) to jump directly to the first matching
+/// key in LMDB's ordered B+ tree, then walks forward with `next` until the
+/// prefix stops matching. The cursor remains open.
+///
+/// 完整示例：
+/// ```moonbit check
+/// test {
+///   let env = @moonlmdb.Environment::new()
+///   env.set_mapsize(4UL * 1024UL * 1024UL)
+///   env.open(
+///     "/tmp/moon-lmdb-doc-range.mdb",
+///     flags=@moonlmdb.EnvFlags::nosubdir() | @moonlmdb.EnvFlags::nosync(),
+///   )
+///   let db = env.open_database()
+///   db.clear()
+///   env.write_transaction(fn(txn) raise {
+///     txn.put(db, b"a", b"1")
+///     txn.put(db, b"ab", b"2")
+///     txn.put(db, b"abc", b"3")
+///     txn.put(db, b"b", b"4")
+///   })
+///   env.read_transaction(fn(txn) raise {
+///     let cur = txn.open_cursor(db)
+///     assert_eq(cur.collect_prefix(b"ab"), [(b"ab", b"2"), (b"abc", b"3")])
+///     assert_eq(cur.collect_range(b"ab", end=b"b"), [
+///       (b"ab", b"2"),
+///       (b"abc", b"3"),
+///     ])
+///     assert_eq(cur.collect_range(b"b"), [(b"b", b"4")])
+///     cur.close()
+///   })
+///   env.close()
+/// }
+/// ```
+pub fn Cursor::collect_prefix(
+  self : Cursor,
+  prefix : Bytes,
+) -> Array[(Bytes, Bytes)] raise LmdbError {
+  self.require_active()
+  if prefix.length() == 0 {
+    return self.collect_all()
+  }
+  let items : Array[(Bytes, Bytes)] = []
+  let mut item = self.seek(prefix)
+  while item is Some(pair) {
+    if !pair.0.has_prefix(prefix[:]) {
+      break
+    }
+    items.push(pair)
+    item = self.next()
+  }
+  items
+}
+
+///|
+/// Collects items with `start <= key < end` in cursor order.
+///
+/// When `end` is omitted, collects through the last key in the database. Uses
+/// `seek(start)` (`MDB_SET_RANGE`) to locate the starting key, then walks
+/// forward with `next`. The cursor remains open.
+pub fn Cursor::collect_range(
+  self : Cursor,
+  start : Bytes,
+  end? : Bytes,
+) -> Array[(Bytes, Bytes)] raise LmdbError {
+  self.require_active()
+  let items : Array[(Bytes, Bytes)] = []
+  let mut item = self.seek(start)
+  while item is Some(pair) {
+    match end {
+      Some(limit) => if pair.0.lexical_compare(limit) >= 0 { break }
+      None => ()
+    }
+    items.push(pair)
+    item = self.next()
+  }
+  items
+}
+
+///|
+/// Collects all items from the beginning of the database in cursor order.
+/// The cursor is left after the last item and remains open.///|
 /// Collects all items from the beginning of the database in cursor order.
 /// The cursor is left after the last item and remains open.
 pub fn Cursor::collect_all(

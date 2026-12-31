@@ -471,6 +471,28 @@ pub fn Transaction::clear(
 /// of it are unusable; reopen the database with `Environment::open_database` to
 /// access or recreate it. Other separately opened handles for the same database
 /// are not tracked.
+///
+/// 完整示例：
+/// ```moonbit check
+/// test {
+///   let env = @moonlmdb.Environment::new()
+///   env.set_mapsize(4UL * 1024UL * 1024UL)
+///   env.set_max_dbs(4U)
+///   env.open(
+///     "/tmp/moon-lmdb-doc-drop.mdb",
+///     flags=@moonlmdb.EnvFlags::nosubdir() | @moonlmdb.EnvFlags::nosync(),
+///   )
+///   let users = env.open_database(name="users", flags=@moonlmdb.DbFlags::create())
+///   users.put_string("u1", "alice")
+///   env.write_transaction(fn(txn) raise { txn.drop_database(users) })
+///   let recreated = env.open_database(
+///     name="users",
+///     flags=@moonlmdb.DbFlags::create(),
+///   )
+///   assert_eq(recreated.get_string("u1"), None)
+///   env.close()
+/// }
+/// ```
 pub fn Transaction::drop_database(
   self : Transaction,
   db : Database,

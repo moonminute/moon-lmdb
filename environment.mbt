@@ -248,6 +248,26 @@ pub fn Environment::reader_check(self : Environment) -> UInt32 raise LmdbError {
 /// the slot has no active transaction. The original line is kept in `raw`.
 /// Returns an empty array when no reader slots are in use. The exact column
 /// layout depends on the linked LMDB version.
+///
+/// 完整示例：
+/// ```moonbit check
+/// test {
+///   let env = @moonlmdb.Environment::new()
+///   env.set_mapsize(4UL * 1024UL * 1024UL)
+///   env.open(
+///     "/tmp/moon-lmdb-doc-readers.mdb",
+///     flags=@moonlmdb.EnvFlags::nosubdir() | @moonlmdb.EnvFlags::nosync(),
+///   )
+///   let txn = env.begin_read()
+///   let readers = env.reader_list()
+///   assert_true(readers.length() >= 1)
+///   assert_true(readers[0].pid > 0UL)
+///   assert_true(!readers[0].thread.is_empty())
+///   assert_true(!readers[0].raw.is_empty())
+///   txn.abort()
+///   env.close()
+/// }
+/// ```
 pub fn Environment::reader_list(
   self : Environment,
 ) -> Array[ReaderInfo] raise LmdbError {

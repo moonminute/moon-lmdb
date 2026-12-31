@@ -44,7 +44,7 @@ env.close()
 - `Environment`：`open` / `close`、`set_mapsize` / `set_max_dbs` / `set_max_readers`、`begin_read` / `begin_write`、`read_transaction` / `write_transaction`、`open_database`、`sync` / `copy`、`info` / `stat` / `reader_list`
 - `Transaction`：`put` / `put_fixed_dup_batch` / `put_var_dup_batch` / `get` / `get_all_duplicates` / `delete` / `delete_dup` / `clear` / `drop_database`、`begin_nested`、`reset` / `renew`（只读事务）、`open_cursor`、`stat`、`commit` / `abort`
 - `Database`：`put` / `put_fixed_dup_batch` / `put_var_dup_batch` / `get` / `get_all_duplicates` / `delete` / `contains` / `clear`、`put_string` / `get_string`、`stat`、`name`
-- `Cursor`：`first` / `last` / `next` / `prev`、`set` / `seek` / `get_both` / `current`、`put` / `put_fixed_dup_batch` / `put_var_dup_batch` / `delete` / `delete_all_duplicates` / `count` / `collect_all`、`get_fixed_dup_batch` / `next_fixed_dup_batch` / `prev_fixed_dup_batch`、`close`
+- `Cursor`：`first` / `last` / `next` / `prev`、`set` / `seek` / `get_both` / `current`、`put` / `put_fixed_dup_batch` / `put_var_dup_batch` / `delete` / `delete_all_duplicates` / `count` / `collect_all` / `collect_prefix` / `collect_range`、`get_fixed_dup_batch` / `next_fixed_dup_batch` / `prev_fixed_dup_batch`、`close`
 
 ## 构建与测试
 
