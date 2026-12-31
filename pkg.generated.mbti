@@ -106,6 +106,7 @@ type Database
 pub fn Database::clear(Self) -> Unit raise LmdbError
 pub fn Database::contains(Self, Bytes) -> Bool raise LmdbError
 pub fn Database::contains_string(Self, String) -> Bool raise LmdbError
+pub fn Database::count_duplicates(Self, Bytes) -> UInt64 raise LmdbError
 pub fn Database::delete(Self, Bytes) -> Bool raise LmdbError
 pub fn Database::delete_dup(Self, Bytes, Bytes) -> Bool raise LmdbError
 pub fn Database::delete_string(Self, String) -> Bool raise LmdbError
@@ -211,6 +212,7 @@ pub fn Transaction::abort(Self) -> Unit raise LmdbError
 pub fn Transaction::begin_nested(Self) -> Self raise LmdbError
 pub fn Transaction::clear(Self, Database) -> Unit raise LmdbError
 pub fn Transaction::commit(Self) -> Unit raise LmdbError
+pub fn Transaction::count_duplicates(Self, Database, Bytes) -> UInt64 raise LmdbError
 pub fn Transaction::database_flags(Self, Database) -> DbFlags raise LmdbError
 pub fn Transaction::delete(Self, Database, Bytes) -> Bool raise LmdbError
 pub fn Transaction::delete_dup(Self, Database, Bytes, Bytes) -> Bool raise LmdbError

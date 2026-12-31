@@ -152,3 +152,27 @@ test "variable-length duplicate batch writes are atomic and sorted" {
     assert_eq(tags.get_all_duplicates(b"rolled"), [])
   })
 }
+
+///|
+test "count_duplicates counts one key without reading all values" {
+  with_env(fn(env, _dir) raise {
+    let tags = env.open_database(
+      name="tags",
+      flags=DbFlags::create() | DbFlags::dupsort(),
+    )
+    tags.put(b"fruit", b"banana")
+    tags.put(b"fruit", b"apple")
+    tags.put(b"fruit", b"cherry")
+    assert_eq(tags.count_duplicates(b"fruit"), 3UL)
+    assert_eq(tags.count_duplicates(b"missing"), 0UL)
+    assert_eq(tags.count_duplicates(b"veg"), 0UL)
+    let plain = env.open_database(name="plain", flags=DbFlags::create())
+    plain.put(b"k", b"v")
+    assert_eq(plain.count_duplicates(b"k"), 1UL)
+    assert_eq(plain.count_duplicates(b"missing"), 0UL)
+    env.write_transaction(fn(txn) raise {
+      txn.put(tags, b"uncommitted", b"x")
+      assert_eq(txn.count_duplicates(tags, b"uncommitted"), 1UL)
+    })
+  })
+}

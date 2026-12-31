@@ -231,6 +231,51 @@ pub fn Database::put(
 }
 
 ///|
+/// Returns the number of duplicate values stored under one key.
+///
+/// Returns `0` when the key is absent, `1` for a key in a regular
+/// (non-`dupsort`) database, or the duplicate count in a `dupsort` database.
+/// Only reads the given key; no values are copied.
+///
+/// 完整示例：
+/// ```moonbit check
+/// test {
+///   let env = @moonlmdb.Environment::new()
+///   env.set_mapsize(4UL * 1024UL * 1024UL)
+///   env.set_max_dbs(4U)
+///   env.open(
+///     "/tmp/moon-lmdb-doc-count-dups.mdb",
+///     flags=@moonlmdb.EnvFlags::nosubdir() | @moonlmdb.EnvFlags::nosync(),
+///   )
+///   let tags = env.open_database(
+///     name="tags",
+///     flags=@moonlmdb.DbFlags::create() | @moonlmdb.DbFlags::dupsort(),
+///   )
+///   tags.clear()
+///   tags.put(b"fruit", b"banana")
+///   tags.put(b"fruit", b"apple")
+///   tags.put(b"fruit", b"cherry")
+///   assert_eq(tags.count_duplicates(b"fruit"), 3UL)
+///   assert_eq(tags.count_duplicates(b"missing"), 0UL)
+///   let plain = env.open_database(name="plain", flags=@moonlmdb.DbFlags::create())
+///   plain.put(b"k", b"v")
+///   assert_eq(plain.count_duplicates(b"k"), 1UL)
+///   env.close()
+/// }
+/// ```
+pub fn Database::count_duplicates(
+  self : Database,
+  key : Bytes,
+) -> UInt64 raise LmdbError {
+  self.require_usable()
+  let txn = self.env.begin_read()
+  errdefer txn.abort_quiet()
+  let count = txn.count_duplicates(self, key)
+  txn.abort()
+  count
+}
+
+///|
 /// Deletes `key` (and all duplicates) in its own write transaction.
 /// Returns `false` if the key was absent.
 pub fn Database::delete(self : Database, key : Bytes) -> Bool raise LmdbError {

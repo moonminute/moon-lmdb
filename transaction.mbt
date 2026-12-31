@@ -407,6 +407,34 @@ pub fn Transaction::get_all_duplicates(
 }
 
 ///|
+/// Returns the number of duplicate values stored under one key.
+///
+/// Returns `0` when the key is absent, `1` for a key in a regular
+/// (non-`dupsort`) database, or the duplicate count in a `dupsort` database.
+/// Only reads the given key; no values are copied.
+pub fn Transaction::count_duplicates(
+  self : Transaction,
+  db : Database,
+  key : Bytes,
+) -> UInt64 raise LmdbError {
+  self.require_db(db)
+  let is_dupsort = (self.database_flags(db).bits() & 0x04U) != 0U
+  let cur = self.open_cursor(db)
+  errdefer cur.close()
+  let count = if cur.set(key) is Some(_) {
+    if is_dupsort {
+      cur.count()
+    } else {
+      1UL
+    }
+  } else {
+    0UL
+  }
+  cur.close()
+  count
+}
+
+///|
 /// Deletes `key` (and all of its duplicate values). Returns `true` if an item
 /// was deleted and `false` when the key was absent.
 pub fn Transaction::delete(
