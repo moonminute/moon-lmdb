@@ -1,0 +1,157 @@
+///|
+/// A handle to an LMDB database. Handles are obtained from
+/// `Environment::open_database` and remain valid until the environment is
+/// closed. Most methods open and finish their own transaction; use
+/// `Environment::write_transaction` or explicit transactions for multi-operation
+/// atomicity.
+struct Database {
+  env : Environment
+  dbi : UInt32
+  db_name : String?
+}
+
+///|
+fn Database::require_usable(self : Database) -> Unit raise LmdbError {
+  if self.env.closed || self.env.handle == 0UL {
+    raise LmdbError::from_code(ERR_CLOSED)
+  }
+  if !self.env.opened {
+    raise LmdbError(ERR_INVALID_ARGUMENT, "environment is not open")
+  }
+}
+
+///|
+/// Returns the database name, or `None` for the main database.
+pub fn Database::name(self : Database) -> String? {
+  self.db_name
+}
+
+///|
+/// Looks up `key` in its own read-only transaction. Returns `None` if absent.
+pub fn Database::get(self : Database, key : Bytes) -> Bytes? raise LmdbError {
+  self.require_usable()
+  let txn = self.env.begin_read()
+  errdefer txn.abort_quiet()
+  let result = txn.get(self, key)
+  txn.abort()
+  result
+}
+
+///|
+/// Stores `key`/`value` atomically in its own write transaction.
+pub fn Database::put(
+  self : Database,
+  key : Bytes,
+  value : Bytes,
+  flags~ : WriteFlags = WriteFlags::none(),
+) -> Unit raise LmdbError {
+  self.require_usable()
+  let txn = self.env.begin_write()
+  errdefer txn.abort_quiet()
+  txn.put(self, key, value, flags~)
+  txn.commit()
+}
+
+///|
+/// Deletes `key` (and all duplicates) in its own write transaction.
+/// Returns `false` if the key was absent.
+pub fn Database::delete(self : Database, key : Bytes) -> Bool raise LmdbError {
+  self.require_usable()
+  let txn = self.env.begin_write()
+  errdefer txn.abort_quiet()
+  let deleted = txn.delete(self, key)
+  txn.commit()
+  deleted
+}
+
+///|
+/// Deletes one key/value pair from a `dupsort` database. Returns `false` if the
+/// pair was absent.
+pub fn Database::delete_dup(
+  self : Database,
+  key : Bytes,
+  value : Bytes,
+) -> Bool raise LmdbError {
+  self.require_usable()
+  let txn = self.env.begin_write()
+  errdefer txn.abort_quiet()
+  let deleted = txn.delete_dup(self, key, value)
+  txn.commit()
+  deleted
+}
+
+///|
+/// True when `key` exists in the database.
+pub fn Database::contains(self : Database, key : Bytes) -> Bool raise LmdbError {
+  match self.get(key) {
+    None => false
+    Some(_) => true
+  }
+}
+
+///|
+/// Removes every item from the database in its own write transaction.
+pub fn Database::clear(self : Database) -> Unit raise LmdbError {
+  self.require_usable()
+  let txn = self.env.begin_write()
+  errdefer txn.abort_quiet()
+  txn.clear(self)
+  txn.commit()
+}
+
+///|
+/// Returns statistics for this database.
+pub fn Database::stat(self : Database) -> Stat raise LmdbError {
+  self.require_usable()
+  let txn = self.env.begin_read()
+  errdefer txn.abort_quiet()
+  let stat = txn.stat(self)
+  txn.abort()
+  stat
+}
+
+///|
+/// Looks up a UTF-8 string key. Returns `None` if absent and raises
+/// `ERR_INVALID_UTF8` if the stored value is not valid UTF-8.
+pub fn Database::get_string(
+  self : Database,
+  key : String,
+) -> String? raise LmdbError {
+  let raw = match self.get(@utf8.encode(key)) {
+    None => return None
+    Some(value) => value
+  }
+  let text = @utf8.decode(raw) catch {
+    _ => raise LmdbError::from_code(ERR_INVALID_UTF8)
+  }
+  Some(text)
+}
+
+///|
+/// Stores UTF-8 strings as key and value.
+pub fn Database::put_string(
+  self : Database,
+  key : String,
+  value : String,
+  flags~ : WriteFlags = WriteFlags::none(),
+) -> Unit raise LmdbError {
+  self.put(@utf8.encode(key), @utf8.encode(value), flags~)
+}
+
+///|
+/// Deletes a UTF-8 string key. Returns `false` if absent.
+pub fn Database::delete_string(
+  self : Database,
+  key : String,
+) -> Bool raise LmdbError {
+  self.delete(@utf8.encode(key))
+}
+
+///|
+/// True when a UTF-8 string key exists.
+pub fn Database::contains_string(
+  self : Database,
+  key : String,
+) -> Bool raise LmdbError {
+  self.contains(@utf8.encode(key))
+}

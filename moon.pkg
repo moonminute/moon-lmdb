@@ -1,0 +1,25 @@
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/encoding/utf8",
+}
+
+import {
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+  "moonbitlang/core/test",
+  "moonbitlang/x/fs",
+} for "wbtest"
+
+pkgtype(kind: "library")
+
+supported_targets = "-all+native"
+
+options(
+  "native-stub": [ "stub.c" ],
+  link: {
+    "native": {
+      "stub-cc-flags": "-I/opt/homebrew/opt/lmdb/include -I/usr/local/opt/lmdb/include",
+      "cc-link-flags": "-L/opt/homebrew/opt/lmdb/lib -L/usr/local/opt/lmdb/lib -llmdb",
+    },
+  },
+)

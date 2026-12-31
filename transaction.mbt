@@ -1,0 +1,268 @@
+///|
+/// An LMDB transaction. It is created by `Environment::begin_read`,
+/// `Environment::begin_write`, or the transaction helper methods.
+///
+/// A transaction must be finished with `commit` or `abort`. Read-only
+/// transactions are ended with `abort` (or `commit`) when the snapshot is no
+/// longer needed.
+struct Transaction {
+  env : Environment
+  mut handle : UInt64
+  mut active : Bool
+  read_only : Bool
+  mut open_cursors : Int32
+}
+
+///|
+fn Transaction::require_active(self : Transaction) -> Unit raise LmdbError {
+  if !self.active || self.handle == 0UL {
+    raise LmdbError::from_code(ERR_CLOSED)
+  }
+}
+
+///|
+fn Transaction::require_writable(self : Transaction) -> Unit raise LmdbError {
+  self.require_active()
+  if self.read_only {
+    raise LmdbError::from_code(ERR_READ_ONLY)
+  }
+}
+
+///|
+fn Transaction::require_db(
+  self : Transaction,
+  db : Database,
+) -> Unit raise LmdbError {
+  self.require_active()
+  if db.env.closed || db.env.handle == 0UL || db.env.handle != self.env.handle {
+    raise LmdbError(
+      ERR_INVALID_ARGUMENT,
+      "database belongs to another or a closed environment",
+    )
+  }
+}
+
+///|
+fn Transaction::open_dbi_internal(
+  self : Transaction,
+  name : Bytes?,
+  flags : UInt32,
+) -> UInt32 raise LmdbError {
+  self.require_active()
+  let (bytes, len) = match name {
+    None => (b"", -1)
+    Some(value) => (value, value.length())
+  }
+  check_i64(mb_lmdb_dbi_open(self.handle, bytes, len, flags)).to_uint()
+}
+
+///|
+/// True while the transaction can still be used.
+pub fn Transaction::is_active(self : Transaction) -> Bool {
+  self.active
+}
+
+///|
+/// True for a read-only transaction.
+pub fn Transaction::is_read_only(self : Transaction) -> Bool {
+  self.read_only
+}
+
+///|
+/// Returns the transaction ID.
+pub fn Transaction::id(self : Transaction) -> UInt64 raise LmdbError {
+  self.require_active()
+  mb_lmdb_txn_id(self.handle)
+}
+
+///|
+/// Commits the transaction. The transaction is finished even if the commit
+/// fails. Raises `ERR_BUSY` while cursors opened from it are still open.
+pub fn Transaction::commit(self : Transaction) -> Unit raise LmdbError {
+  self.require_active()
+  if self.open_cursors > 0 {
+    raise LmdbError(
+      ERR_BUSY,
+      "close all cursors before committing the transaction",
+    )
+  }
+  let handle = self.handle
+  self.handle = 0UL
+  self.active = false
+  self.env.active_txns -= 1
+  check_rc(mb_lmdb_txn_commit(handle))
+}
+
+///|
+fn Transaction::abort_quiet(self : Transaction) -> Unit {
+  if self.active && self.open_cursors == 0 {
+    let handle = self.handle
+    self.handle = 0UL
+    self.active = false
+    self.env.active_txns -= 1
+    mb_lmdb_txn_abort(handle)
+  }
+}
+
+///|
+/// Aborts the transaction and discards its changes.
+///
+/// Idempotent for an already finished transaction. Raises `ERR_BUSY` while
+/// cursors opened from it are still open.
+pub fn Transaction::abort(self : Transaction) -> Unit raise LmdbError {
+  if !self.active {
+    return
+  }
+  if self.open_cursors > 0 {
+    raise LmdbError(
+      ERR_BUSY,
+      "close all cursors before aborting the transaction",
+    )
+  }
+  self.abort_quiet()
+}
+
+///|
+/// Stores `value` under `key` inside the transaction.
+///
+/// Raises `MDB_KEY_EXIST` when `no_overwrite` is set for an existing key.
+pub fn Transaction::put(
+  self : Transaction,
+  db : Database,
+  key : Bytes,
+  value : Bytes,
+  flags~ : WriteFlags = WriteFlags::none(),
+) -> Unit raise LmdbError {
+  self.require_db(db)
+  self.require_writable()
+  check_rc(
+    mb_lmdb_put(
+      self.handle,
+      db.dbi,
+      key,
+      key.length(),
+      value,
+      value.length(),
+      flags.bits(),
+    ),
+  )
+}
+
+///|
+/// Looks up `key` inside the transaction. Returns `None` when the key does not
+/// exist; the returned bytes are an owned copy, independent of the map.
+pub fn Transaction::get(
+  self : Transaction,
+  db : Database,
+  key : Bytes,
+) -> Bytes? raise LmdbError {
+  self.require_db(db)
+  let value = mb_lmdb_get(self.handle, db.dbi, key, key.length())
+  let rc = mb_lmdb_last_error().to_int()
+  if rc == MDB_NOT_FOUND {
+    return None
+  }
+  check_rc(rc)
+  Some(value)
+}
+
+///|
+/// Deletes `key` (and all of its duplicate values). Returns `true` if an item
+/// was deleted and `false` when the key was absent.
+pub fn Transaction::delete(
+  self : Transaction,
+  db : Database,
+  key : Bytes,
+) -> Bool raise LmdbError {
+  self.require_db(db)
+  self.require_writable()
+  let rc = mb_lmdb_del(self.handle, db.dbi, key, key.length(), b"", 0, 0).to_int()
+  if rc == MDB_NOT_FOUND {
+    return false
+  }
+  check_rc(rc)
+  true
+}
+
+///|
+/// Deletes one `key`/`value` pair from a `dupsort` database. Returns `true` if
+/// the pair was deleted and `false` when it was absent.
+pub fn Transaction::delete_dup(
+  self : Transaction,
+  db : Database,
+  key : Bytes,
+  value : Bytes,
+) -> Bool raise LmdbError {
+  self.require_db(db)
+  self.require_writable()
+  let rc = mb_lmdb_del(
+    self.handle,
+    db.dbi,
+    key,
+    key.length(),
+    value,
+    value.length(),
+    1,
+  ).to_int()
+  if rc == MDB_NOT_FOUND {
+    return false
+  }
+  check_rc(rc)
+  true
+}
+
+///|
+/// Removes every item from the database while keeping the database itself.
+pub fn Transaction::clear(
+  self : Transaction,
+  db : Database,
+) -> Unit raise LmdbError {
+  self.require_db(db)
+  self.require_writable()
+  check_rc(mb_lmdb_drop(self.handle, db.dbi, 0))
+}
+
+///|
+fn stat_from_dbi(txn : UInt64, dbi : UInt32) -> Stat raise LmdbError {
+  let values = mb_lmdb_stat(txn, dbi)
+  check_rc(mb_lmdb_last_error().to_int())
+  parse_stat(values)
+}
+
+///|
+pub fn Transaction::stat(
+  self : Transaction,
+  db : Database,
+) -> Stat raise LmdbError {
+  self.require_db(db)
+  stat_from_dbi(self.handle, db.dbi)
+}
+
+///|
+fn Transaction::stat_main(self : Transaction) -> Stat raise LmdbError {
+  self.require_active()
+  stat_from_dbi(self.handle, 0U)
+}
+
+///|
+/// Returns the flags with which `db` was opened.
+pub fn Transaction::database_flags(
+  self : Transaction,
+  db : Database,
+) -> DbFlags raise LmdbError {
+  self.require_db(db)
+  let bits = check_i64(mb_lmdb_dbi_flags(self.handle, db.dbi)).to_uint()
+  { bits, }
+}
+
+///|
+/// Opens a cursor over `db` using this transaction.
+pub fn Transaction::open_cursor(
+  self : Transaction,
+  db : Database,
+) -> Cursor raise LmdbError {
+  self.require_db(db)
+  let handle = check_i64(mb_lmdb_cursor_open(self.handle, db.dbi))
+  self.open_cursors += 1
+  Cursor::{ txn: self, handle, closed: false, }
+}

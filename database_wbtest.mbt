@@ -1,0 +1,96 @@
+///|
+test "binary keys and values round-trip without UTF-8 assumptions" {
+  with_env(fn(env, _dir) raise {
+    let db = env.open_database()
+    let key = b"key\x00with\x01bytes"
+    let value = b"\x00\xffpayload\x00"
+    db.put(key, value)
+    assert_eq(db.get(key), Some(value))
+    assert_true(db.contains(key))
+    assert_false(db.contains(b"absent"))
+    assert_eq(db.delete(key), true)
+    assert_eq(db.get(key), None)
+  })
+}
+
+///|
+test "string helpers handle Unicode and reject invalid UTF-8 values" {
+  with_env(fn(env, _dir) raise {
+    let db = env.open_database()
+    db.put_string("你好", "世界🌍")
+    assert_eq(db.get_string("你好"), Some("世界🌍"))
+    assert_true(db.contains_string("你好"))
+    assert_eq(db.get_string("missing"), None)
+    assert_eq(db.delete_string("你好"), true)
+    assert_false(db.contains_string("你好"))
+    db.put(b"bad", b"\xff\xfe")
+    let err = expect_lmdb_error(() => db.get_string("bad"))
+    assert_eq(err.code(), ERR_INVALID_UTF8)
+  })
+}
+
+///|
+test "large values spill into overflow pages" {
+  with_env(fn(env, _dir) raise {
+    let db = env.open_database()
+    let key = b"big"
+    let value = @utf8.encode(String::make(200000, 'x'))
+    db.put(key, value)
+    assert_eq(db.get(key), Some(value))
+    let stat = db.stat()
+    assert_eq(stat.entries, 1UL)
+    assert_true(stat.overflow_pages > 0UL)
+  })
+}
+
+///|
+test "committed data survives reopen and environment copies are usable" {
+  let dir = temp_dir()
+  errdefer remove_tree(dir)
+  let copy_dir = temp_dir()
+  errdefer remove_tree(copy_dir)
+  {
+    let env = open_env_at(dir)
+    errdefer close_quietly(env)
+    let db = env.open_database()
+    db.put_string("persist", "yes")
+    env.close()
+  }
+  {
+    let env = open_env_at(dir)
+    errdefer close_quietly(env)
+    let db = env.open_database()
+    assert_eq(db.get_string("persist"), Some("yes"))
+    let before = env.info().last_txnid
+    db.put_string("persist", "new")
+    assert_true(env.info().last_txnid > before)
+    env.copy(copy_dir)
+    env.close()
+  }
+  {
+    let copied = open_env_at(copy_dir)
+    errdefer close_quietly(copied)
+    let db = copied.open_database()
+    assert_eq(db.get_string("persist"), Some("new"))
+    copied.close()
+  }
+  remove_tree(copy_dir)
+  remove_tree(dir)
+}
+
+///|
+test "stats reflect inserts and clear empties the database" {
+  with_env(fn(env, _dir) raise {
+    let db = env.open_database()
+    assert_eq(db.stat().entries, 0UL)
+    env.write_transaction(fn(txn) raise {
+      for i = 0; i < 20; i = i + 1 {
+        txn.put(db, @utf8.encode("k\{i}"), @utf8.encode("v\{i}"))
+      }
+    })
+    assert_eq(db.stat().entries, 20UL)
+    db.clear()
+    assert_eq(db.stat().entries, 0UL)
+    assert_eq(db.get(b"k0"), None)
+  })
+}

@@ -1,0 +1,53 @@
+name: ci
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, macos-latest ]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install LMDB (Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y liblmdb-dev
+
+      - name: Install LMDB (macOS)
+        if: runner.os == 'macOS'
+        run: brew install lmdb
+
+      - name: Install MoonBit
+        uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+
+      - name: Toolchain versions
+        run: moon version --all
+
+      - name: Formatting and interface files
+        run: |
+          moon fmt
+          moon info
+          git diff --exit-code
+
+      - name: Type check
+        run: moon check --deny-warn
+
+      - name: Tests
+        run: |
+          moon test --target native
+          moon test --target native --release
+
+      - name: Run example
+        run: moon run examples/basic --target native

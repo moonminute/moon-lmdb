@@ -1,0 +1,10 @@
+_build/
+target/
+.mooncakes/
+.moonagent/
+.DS_Store
+*.mdb
+*.mdb-lock
+_x
+docs/
+togit.sh

@@ -1,0 +1,226 @@
+// Generated file, DON'T EDIT IT
+package "moonminute/moonlmdb"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub const ERR_BUSY : Int32 = 10003
+
+pub const ERR_CLOSED : Int32 = 10002
+
+pub const ERR_INVALID_ARGUMENT : Int32 = 10001
+
+pub const ERR_INVALID_UTF8 : Int32 = 10004
+
+pub const ERR_OUT_OF_MEMORY : Int32 = -1
+
+pub const ERR_READ_ONLY : Int32 = 10005
+
+pub const MDB_BAD_TXN : Int32 = -30782
+
+pub const MDB_BAD_VALSIZE : Int32 = -30781
+
+pub const MDB_DBS_FULL : Int32 = -30791
+
+pub const MDB_INCOMPATIBLE : Int32 = -30784
+
+pub const MDB_KEY_EXIST : Int32 = -30799
+
+pub const MDB_MAP_FULL : Int32 = -30792
+
+pub const MDB_NOT_FOUND : Int32 = -30798
+
+pub const MDB_READERS_FULL : Int32 = -30790
+
+pub fn lmdb_version() -> Version
+
+pub fn lmdb_version_string() -> String
+
+// Errors
+pub(all) suberror LmdbError {
+  LmdbError(Int32, String)
+}
+pub fn LmdbError::code(Self) -> Int32
+pub fn LmdbError::is_key_exist(Self) -> Bool
+pub fn LmdbError::is_not_found(Self) -> Bool
+pub fn LmdbError::message(Self) -> String
+pub impl Show for LmdbError
+
+// Types and methods
+type Cursor
+pub fn Cursor::close(Self) -> Unit
+pub fn Cursor::collect_all(Self) -> Array[(Bytes, Bytes)] raise LmdbError
+pub fn Cursor::count(Self) -> UInt64 raise LmdbError
+pub fn Cursor::current(Self) -> (Bytes, Bytes)? raise LmdbError
+pub fn Cursor::delete(Self) -> Bool raise LmdbError
+pub fn Cursor::first(Self) -> (Bytes, Bytes)? raise LmdbError
+pub fn Cursor::first_dup(Self) -> (Bytes, Bytes)? raise LmdbError
+pub fn Cursor::get_both(Self, Bytes, Bytes) -> (Bytes, Bytes)? raise LmdbError
+pub fn Cursor::get_both_range(Self, Bytes, Bytes) -> (Bytes, Bytes)? raise LmdbError
+pub fn Cursor::is_closed(Self) -> Bool
+pub fn Cursor::last(Self) -> (Bytes, Bytes)? raise LmdbError
+pub fn Cursor::last_dup(Self) -> (Bytes, Bytes)? raise LmdbError
+pub fn Cursor::next(Self) -> (Bytes, Bytes)? raise LmdbError
+pub fn Cursor::next_dup(Self) -> (Bytes, Bytes)? raise LmdbError
+pub fn Cursor::next_nodup(Self) -> (Bytes, Bytes)? raise LmdbError
+pub fn Cursor::op(Self, CursorOp, key? : Bytes, value? : Bytes) -> (Bytes, Bytes)? raise LmdbError
+pub fn Cursor::prev(Self) -> (Bytes, Bytes)? raise LmdbError
+pub fn Cursor::prev_dup(Self) -> (Bytes, Bytes)? raise LmdbError
+pub fn Cursor::prev_nodup(Self) -> (Bytes, Bytes)? raise LmdbError
+pub fn Cursor::put(Self, Bytes, Bytes, flags? : WriteFlags) -> Unit raise LmdbError
+pub fn Cursor::seek(Self, Bytes) -> (Bytes, Bytes)? raise LmdbError
+pub fn Cursor::set(Self, Bytes) -> (Bytes, Bytes)? raise LmdbError
+pub fn Cursor::set_key(Self, Bytes) -> (Bytes, Bytes)? raise LmdbError
+
+#derive(Eq, Hash, @debug.Debug)
+pub enum CursorOp {
+  First
+  FirstDup
+  GetBoth
+  GetBothRange
+  GetCurrent
+  Last
+  LastDup
+  Next
+  NextDup
+  NextNodup
+  Prev
+  PrevDup
+  PrevNodup
+  Set
+  SetKey
+  SetRange
+}
+
+type Database
+pub fn Database::clear(Self) -> Unit raise LmdbError
+pub fn Database::contains(Self, Bytes) -> Bool raise LmdbError
+pub fn Database::contains_string(Self, String) -> Bool raise LmdbError
+pub fn Database::delete(Self, Bytes) -> Bool raise LmdbError
+pub fn Database::delete_dup(Self, Bytes, Bytes) -> Bool raise LmdbError
+pub fn Database::delete_string(Self, String) -> Bool raise LmdbError
+pub fn Database::get(Self, Bytes) -> Bytes? raise LmdbError
+pub fn Database::get_string(Self, String) -> String? raise LmdbError
+pub fn Database::name(Self) -> String?
+pub fn Database::put(Self, Bytes, Bytes, flags? : WriteFlags) -> Unit raise LmdbError
+pub fn Database::put_string(Self, String, String, flags? : WriteFlags) -> Unit raise LmdbError
+pub fn Database::stat(Self) -> Stat raise LmdbError
+
+#derive(Eq, Hash, @debug.Debug)
+type DbFlags
+pub fn DbFlags::bits(Self) -> UInt32
+pub fn DbFlags::create() -> Self
+pub fn DbFlags::dup_fixed() -> Self
+pub fn DbFlags::dupsort() -> Self
+pub fn DbFlags::integer_dup() -> Self
+pub fn DbFlags::integer_key() -> Self
+pub fn DbFlags::none() -> Self
+pub fn DbFlags::reverse_dup() -> Self
+pub fn DbFlags::reverse_key() -> Self
+pub impl BitOr for DbFlags
+pub impl Default for DbFlags
+
+#derive(Eq, Hash, @debug.Debug)
+type EnvFlags
+pub fn EnvFlags::bits(Self) -> UInt32
+pub fn EnvFlags::fixed_map() -> Self
+pub fn EnvFlags::map_async() -> Self
+pub fn EnvFlags::no_lock() -> Self
+pub fn EnvFlags::no_mem_init() -> Self
+pub fn EnvFlags::no_meta_sync() -> Self
+pub fn EnvFlags::no_read_ahead() -> Self
+pub fn EnvFlags::no_tls() -> Self
+pub fn EnvFlags::none() -> Self
+pub fn EnvFlags::nosubdir() -> Self
+pub fn EnvFlags::nosync() -> Self
+pub fn EnvFlags::read_only() -> Self
+pub fn EnvFlags::write_map() -> Self
+pub impl BitOr for EnvFlags
+pub impl Default for EnvFlags
+
+#derive(Eq, @debug.Debug)
+pub(all) struct EnvInfo {
+  map_addr : UInt64
+  map_size : UInt64
+  last_pgno : UInt64
+  last_txnid : UInt64
+  max_readers : UInt32
+  num_readers : UInt32
+}
+
+type Environment
+pub fn Environment::begin(Self, read_only? : Bool) -> Transaction raise LmdbError
+pub fn Environment::begin_read(Self) -> Transaction raise LmdbError
+pub fn Environment::begin_write(Self) -> Transaction raise LmdbError
+pub fn Environment::close(Self) -> Unit raise LmdbError
+pub fn Environment::copy(Self, String, compact? : Bool) -> Unit raise LmdbError
+pub fn Environment::copy_bytes(Self, Bytes, compact? : Bool) -> Unit raise LmdbError
+pub fn Environment::flags(Self) -> EnvFlags raise LmdbError
+pub fn Environment::info(Self) -> EnvInfo raise LmdbError
+pub fn Environment::max_key_size(Self) -> Int32 raise LmdbError
+pub fn Environment::max_readers(Self) -> UInt32 raise LmdbError
+pub fn Environment::new() -> Self raise LmdbError
+pub fn Environment::open(Self, String, flags? : EnvFlags, mode? : UInt32) -> Unit raise LmdbError
+pub fn Environment::open_bytes(Self, Bytes, flags? : EnvFlags, mode? : UInt32) -> Unit raise LmdbError
+pub fn Environment::open_database(Self, name? : String, flags? : DbFlags) -> Database raise LmdbError
+pub fn Environment::path(Self) -> String raise LmdbError
+pub fn[T] Environment::read_transaction(Self, (Transaction) -> T raise) -> T raise
+pub fn Environment::reader_check(Self) -> UInt32 raise LmdbError
+pub fn Environment::set_flags(Self, EnvFlags, on? : Bool) -> Unit raise LmdbError
+pub fn Environment::set_mapsize(Self, UInt64) -> Unit raise LmdbError
+pub fn Environment::set_max_dbs(Self, UInt32) -> Unit raise LmdbError
+pub fn Environment::set_max_readers(Self, UInt32) -> Unit raise LmdbError
+pub fn Environment::stat(Self) -> Stat raise LmdbError
+pub fn Environment::sync(Self, force? : Bool) -> Unit raise LmdbError
+pub fn[T] Environment::write_transaction(Self, (Transaction) -> T raise) -> T raise
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Stat {
+  page_size : UInt32
+  depth : UInt32
+  branch_pages : UInt64
+  leaf_pages : UInt64
+  overflow_pages : UInt64
+  entries : UInt64
+}
+
+type Transaction
+pub fn Transaction::abort(Self) -> Unit raise LmdbError
+pub fn Transaction::clear(Self, Database) -> Unit raise LmdbError
+pub fn Transaction::commit(Self) -> Unit raise LmdbError
+pub fn Transaction::database_flags(Self, Database) -> DbFlags raise LmdbError
+pub fn Transaction::delete(Self, Database, Bytes) -> Bool raise LmdbError
+pub fn Transaction::delete_dup(Self, Database, Bytes, Bytes) -> Bool raise LmdbError
+pub fn Transaction::get(Self, Database, Bytes) -> Bytes? raise LmdbError
+pub fn Transaction::id(Self) -> UInt64 raise LmdbError
+pub fn Transaction::is_active(Self) -> Bool
+pub fn Transaction::is_read_only(Self) -> Bool
+pub fn Transaction::open_cursor(Self, Database) -> Cursor raise LmdbError
+pub fn Transaction::put(Self, Database, Bytes, Bytes, flags? : WriteFlags) -> Unit raise LmdbError
+pub fn Transaction::stat(Self, Database) -> Stat raise LmdbError
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Version {
+  major : UInt32
+  minor : UInt32
+  patch : UInt32
+  string : String
+}
+
+#derive(Eq, Hash, @debug.Debug)
+type WriteFlags
+pub fn WriteFlags::append() -> Self
+pub fn WriteFlags::append_dup() -> Self
+pub fn WriteFlags::bits(Self) -> UInt32
+pub fn WriteFlags::current() -> Self
+pub fn WriteFlags::no_dup_data() -> Self
+pub fn WriteFlags::no_overwrite() -> Self
+pub fn WriteFlags::none() -> Self
+pub impl BitOr for WriteFlags
+pub impl Default for WriteFlags
+
+// Type aliases
+
+// Traits

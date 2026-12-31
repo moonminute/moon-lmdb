@@ -1,0 +1,150 @@
+///|
+test "cursor walks keys in sorted order" {
+  with_env(fn(env, _dir) raise {
+    let db = env.open_database()
+    env.write_transaction(fn(txn) raise {
+      txn.put(db, b"b", b"2")
+      txn.put(db, b"a", b"1")
+      txn.put(db, b"d", b"4")
+      txn.put(db, b"c", b"3")
+    })
+    env.read_transaction(fn(txn) raise {
+      let cur = txn.open_cursor(db)
+      assert_eq(pairs(cur.collect_all()), [
+        ("a", "1"),
+        ("b", "2"),
+        ("c", "3"),
+        ("d", "4"),
+      ])
+      assert_eq(cur.first(), Some((b"a", b"1")))
+      assert_eq(cur.op(Next), Some((b"b", b"2")))
+      assert_eq(cur.op(Prev), Some((b"a", b"1")))
+      assert_eq(cur.next(), Some((b"b", b"2")))
+      assert_eq(cur.next(), Some((b"c", b"3")))
+      assert_eq(cur.prev(), Some((b"b", b"2")))
+      assert_eq(cur.last(), Some((b"d", b"4")))
+      assert_eq(cur.seek(b"bb"), Some((b"c", b"3")))
+      assert_eq(cur.seek(b"z"), None)
+      assert_eq(cur.set(b"b"), Some((b"b", b"2")))
+      assert_eq(cur.set(b"x"), None)
+      assert_eq(cur.set_key(b"d"), Some((b"d", b"4")))
+      assert_eq(cur.current(), Some((b"d", b"4")))
+      cur.close()
+    })
+  })
+}
+
+///|
+test "cursor supports dupsort databases" {
+  with_env(fn(env, _dir) raise {
+    let db = env.open_database(
+      name="tags",
+      flags=DbFlags::create() | DbFlags::dupsort(),
+    )
+    env.write_transaction(fn(txn) raise {
+      txn.put(db, b"fruit", b"banana")
+      txn.put(db, b"fruit", b"apple")
+      txn.put(db, b"fruit", b"cherry")
+      txn.put(db, b"veg", b"carrot")
+    })
+    env.read_transaction(fn(txn) raise {
+      let cur = txn.open_cursor(db)
+      assert_eq(pairs(cur.collect_all()), [
+        ("fruit", "apple"),
+        ("fruit", "banana"),
+        ("fruit", "cherry"),
+        ("veg", "carrot"),
+      ])
+      assert_eq(cur.set(b"fruit"), Some((b"fruit", b"apple")))
+      assert_eq(cur.count(), 3UL)
+      assert_eq(cur.next_dup(), Some((b"fruit", b"banana")))
+      assert_eq(cur.prev_dup(), Some((b"fruit", b"apple")))
+      assert_eq(cur.last_dup(), Some((b"fruit", b"cherry")))
+      assert_eq(cur.first_dup(), Some((b"fruit", b"apple")))
+      assert_eq(cur.next_nodup(), Some((b"veg", b"carrot")))
+      assert_eq(cur.prev_nodup(), Some((b"fruit", b"cherry")))
+      assert_eq(cur.get_both(b"fruit", b"banana"), Some((b"fruit", b"banana")))
+      assert_eq(cur.get_both(b"fruit", b"missing"), None)
+      assert_eq(cur.get_both_range(b"fruit", b"b"), Some((b"fruit", b"banana")))
+      assert_eq(cur.get_both_range(b"fruit", b"z"), None)
+      cur.close()
+    })
+  })
+}
+
+///|
+test "cursor put and delete modify the database" {
+  with_env(fn(env, _dir) raise {
+    let db = env.open_database(
+      name="tags",
+      flags=DbFlags::create() | DbFlags::dupsort(),
+    )
+    env.write_transaction(fn(txn) raise {
+      txn.put(db, b"fruit", b"apple")
+      txn.put(db, b"fruit", b"banana")
+      let cur = txn.open_cursor(db)
+      cur.put(b"fruit", b"cherry")
+      cur.put(b"veg", b"carrot")
+      cur.put(b"plain", b"value")
+      assert_eq(cur.get_both(b"fruit", b"banana"), Some((b"fruit", b"banana")))
+      assert_true(cur.delete())
+      cur.close()
+    })
+    assert_eq(db.delete_dup(b"fruit", b"banana"), false)
+    assert_eq(db.get(b"fruit"), Some(b"apple"))
+    assert_eq(db.get(b"plain"), Some(b"value"))
+    env.read_transaction(fn(txn) raise {
+      let cur = txn.open_cursor(db)
+      assert_eq(pairs(cur.collect_all()), [
+        ("fruit", "apple"),
+        ("fruit", "cherry"),
+        ("plain", "value"),
+        ("veg", "carrot"),
+      ])
+      cur.close()
+    })
+  })
+}
+
+///|
+test "cursor lifecycle is guarded" {
+  with_env(fn(env, _dir) raise {
+    let db = env.open_database()
+    let txn = env.begin_write()
+    let cur = txn.open_cursor(db)
+    assert_false(cur.is_closed())
+    let commit_busy = expect_lmdb_error(() => txn.commit())
+    assert_eq(commit_busy.code(), ERR_BUSY)
+    let abort_busy = expect_lmdb_error(() => txn.abort())
+    assert_eq(abort_busy.code(), ERR_BUSY)
+    cur.close()
+    cur.close()
+    assert_true(cur.is_closed())
+    txn.commit()
+    let closed = expect_lmdb_error(() => cur.first())
+    assert_eq(closed.code(), ERR_CLOSED)
+    let txn2 = env.begin_read()
+    let cur2 = txn2.open_cursor(db)
+    let read_only = expect_lmdb_error(() => cur2.put(b"a", b"b"))
+    assert_eq(read_only.code(), ERR_READ_ONLY)
+    let read_del = expect_lmdb_error(() => cur2.delete())
+    assert_eq(read_del.code(), ERR_READ_ONLY)
+    cur2.close()
+    txn2.abort()
+  })
+}
+
+///|
+test "empty database cursor returns none" {
+  with_env(fn(env, _dir) raise {
+    let db = env.open_database()
+    env.read_transaction(fn(txn) raise {
+      let cur = txn.open_cursor(db)
+      assert_eq(cur.first(), None)
+      assert_eq(cur.last(), None)
+      assert_eq(cur.seek(b"a"), None)
+      assert_eq(pairs(cur.collect_all()), [])
+      cur.close()
+    })
+  })
+}

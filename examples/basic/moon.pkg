@@ -1,0 +1,16 @@
+import {
+  "moonminute/moonlmdb",
+  "moonbitlang/core/encoding/utf8",
+}
+
+pkgtype(kind: "executable")
+
+supported_targets = "-all+native"
+
+options(
+  link: {
+    "native": {
+      "cc-link-flags": "-L/opt/homebrew/opt/lmdb/lib -L/usr/local/opt/lmdb/lib -llmdb",
+    },
+  },
+)
