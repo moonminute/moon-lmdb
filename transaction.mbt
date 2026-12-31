@@ -39,6 +39,9 @@ fn Transaction::require_db(
   db : Database,
 ) -> Unit raise LmdbError {
   self.require_active()
+  if db.dropped {
+    raise LmdbError(ERR_CLOSED, "database handle is closed")
+  }
   if db.env.closed || db.env.handle == 0UL || db.env.handle != self.env.handle {
     raise LmdbError(
       ERR_INVALID_ARGUMENT,
@@ -270,6 +273,23 @@ pub fn Transaction::clear(
   self.require_db(db)
   self.require_writable()
   check_rc(mb_lmdb_drop(self.handle, db.dbi, 0))
+}
+
+///|
+/// Deletes the database and closes its handle (`mdb_drop` with `del=1`).
+///
+/// Works for both named databases and the main (unnamed) database. After this
+/// call the given `Database` handle and copies of it are unusable; reopen the
+/// database with `Environment::open_database` to access or recreate it. Other
+/// separately opened handles for the same database are not tracked.
+pub fn Transaction::drop_database(
+  self : Transaction,
+  db : Database,
+) -> Unit raise LmdbError {
+  self.require_db(db)
+  self.require_writable()
+  check_rc(mb_lmdb_drop(self.handle, db.dbi, 1))
+  db.dropped = true
 }
 
 ///|

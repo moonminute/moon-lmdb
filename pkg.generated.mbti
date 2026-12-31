@@ -194,6 +194,7 @@ pub fn Transaction::commit(Self) -> Unit raise LmdbError
 pub fn Transaction::database_flags(Self, Database) -> DbFlags raise LmdbError
 pub fn Transaction::delete(Self, Database, Bytes) -> Bool raise LmdbError
 pub fn Transaction::delete_dup(Self, Database, Bytes, Bytes) -> Bool raise LmdbError
+pub fn Transaction::drop_database(Self, Database) -> Unit raise LmdbError
 pub fn Transaction::get(Self, Database, Bytes) -> Bytes? raise LmdbError
 pub fn Transaction::id(Self) -> UInt64 raise LmdbError
 pub fn Transaction::is_active(Self) -> Bool

@@ -234,3 +234,40 @@ test "nested transaction guards and outer rollback" {
     assert_eq(db.get(b"child_ok"), None)
   })
 }
+
+///|
+test "named and main databases can be dropped" {
+  with_env(fn(env, _dir) raise {
+    let users = env.open_database(name="users", flags=DbFlags::create())
+    users.put_string("u1", "alice")
+    env.write_transaction(fn(txn) raise { txn.drop_database(users) })
+    let closed = expect_lmdb_error(() => users.get_string("u1"))
+    assert_eq(closed.code(), ERR_CLOSED)
+    let missing = expect_lmdb_error(() => env.open_database(name="users"))
+    assert_true(missing.is_not_found())
+    let recreated = env.open_database(name="users", flags=DbFlags::create())
+    assert_eq(recreated.get_string("u1"), None)
+    let main = env.open_database()
+    main.put_string("m", "v")
+    env.write_transaction(fn(txn) raise { txn.drop_database(main) })
+    let main_closed = expect_lmdb_error(() => main.get_string("m"))
+    assert_eq(main_closed.code(), ERR_CLOSED)
+    let main_reopened = env.open_database()
+    assert_eq(main_reopened.get_string("m"), None)
+    let doomed = env.open_database(name="doomed", flags=DbFlags::create())
+    doomed.put_string("k", "v")
+    let txn = env.begin_write()
+    txn.drop_database(doomed)
+    txn.abort()
+    let doomed_closed = expect_lmdb_error(() => doomed.get_string("k"))
+    assert_eq(doomed_closed.code(), ERR_CLOSED)
+    let doomed_reopened = env.open_database(name="doomed")
+    assert_eq(doomed_reopened.get_string("k"), Some("v"))
+    let read_txn = env.begin_read()
+    let read_only = expect_lmdb_error(() => {
+      read_txn.drop_database(doomed_reopened)
+    })
+    assert_eq(read_only.code(), ERR_READ_ONLY)
+    read_txn.abort()
+  })
+}

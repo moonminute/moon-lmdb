@@ -8,10 +8,14 @@ struct Database {
   env : Environment
   dbi : UInt32
   db_name : String?
+  mut dropped : Bool
 }
 
 ///|
 fn Database::require_usable(self : Database) -> Unit raise LmdbError {
+  if self.dropped {
+    raise LmdbError::from_code(ERR_CLOSED)
+  }
   if self.env.closed || self.env.handle == 0UL {
     raise LmdbError::from_code(ERR_CLOSED)
   }

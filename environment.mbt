@@ -346,7 +346,7 @@ pub fn Environment::open_database(
   errdefer txn.abort_quiet()
   let dbi = txn.open_dbi_internal(name_bytes, bits)
   txn.commit()
-  { env: self, dbi, db_name: name, }
+  { env: self, dbi, db_name: name, dropped: false, }
 }
 
 ///|
