@@ -35,6 +35,9 @@ jobs:
       - name: Toolchain versions
         run: moon version --all
 
+      - name: Update registry
+        run: moon update
+
       - name: Formatting and interface files
         run: |
           moon fmt
