@@ -23,6 +23,16 @@ pub(all) struct EnvInfo {
 }
 
 ///|
+/// One reader-slot row returned by `Environment::reader_list`.
+#derive(Eq, @debug.Debug)
+pub(all) struct ReaderInfo {
+  pid : UInt64
+  thread : String
+  txnid : UInt64?
+  raw : String
+}
+
+///|
 /// LMDB library version.
 #derive(Eq, @debug.Debug)
 pub(all) struct Version {

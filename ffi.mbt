@@ -75,6 +75,9 @@ extern "c" fn mb_lmdb_env_get_path(env : UInt64) -> Bytes = "mb_lmdb_env_get_pat
 extern "c" fn mb_lmdb_reader_check(env : UInt64) -> Int64 = "mb_lmdb_reader_check"
 
 ///|
+extern "c" fn mb_lmdb_reader_list(env : UInt64) -> Bytes = "mb_lmdb_reader_list"
+
+///|
 extern "c" fn mb_lmdb_env_info(env : UInt64) -> FixedArray[UInt64] = "mb_lmdb_env_info"
 
 ///|

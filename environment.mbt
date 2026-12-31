@@ -225,6 +225,45 @@ pub fn Environment::reader_check(self : Environment) -> UInt32 raise LmdbError {
 }
 
 ///|
+/// Returns the reader slots reported by LMDB's `mdb_reader_list`.
+///
+/// Each row is parsed into `pid`, `thread` and `txnid`; `txnid` is `None` when
+/// the slot has no active transaction. The original line is kept in `raw`.
+/// Returns an empty array when no reader slots are in use. The exact column
+/// layout depends on the linked LMDB version.
+pub fn Environment::reader_list(
+  self : Environment,
+) -> Array[ReaderInfo] raise LmdbError {
+  self.require_open()
+  let text = @utf8.decode_lossy(mb_lmdb_reader_list(self.handle))
+  check_rc(mb_lmdb_last_error().to_int())
+  let readers : Array[ReaderInfo] = []
+  for line in text.split("\n") {
+    let cleaned = line.trim_end(chars="\r")
+    if cleaned.is_empty() {
+      continue
+    }
+    let tokens : Array[String] = []
+    for part in cleaned.split(" ") {
+      if !part.is_empty() {
+        tokens.push(part.to_owned())
+      }
+    }
+    if tokens.length() < 3 || tokens[0] == "pid" {
+      continue
+    }
+    let pid = @string.parse_uint64(tokens[0], radix=10) catch { _ => continue }
+    let txnid = if tokens[2] == "-" {
+      None
+    } else {
+      Some(@string.parse_uint64(tokens[2], radix=10) catch { _ => continue })
+    }
+    readers.push({ pid, thread: tokens[1], txnid, raw: cleaned.to_owned(), })
+  }
+  readers
+}
+
+///|
 /// Returns runtime information about the environment.
 pub fn Environment::info(self : Environment) -> EnvInfo raise LmdbError {
   self.require_open()

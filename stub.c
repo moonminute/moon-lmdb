@@ -201,6 +201,56 @@ MOONBIT_FFI_EXPORT int64_t mb_lmdb_reader_check(uint64_t env) {
   return (int64_t)dead;
 }
 
+typedef struct {
+  char *buf;
+  size_t len;
+  size_t cap;
+  int failed;
+} MbReaderList;
+
+static int mb_reader_list_cb(const char *msg, void *ctx) {
+  MbReaderList *out = (MbReaderList *)ctx;
+  if (msg == NULL) {
+    return 0;
+  }
+  size_t n = strlen(msg);
+  if (out->len + n + 1 > out->cap) {
+    size_t cap = out->cap == 0 ? 256 : out->cap;
+    while (cap < out->len + n + 1) {
+      cap *= 2;
+    }
+    char *buf = (char *)realloc(out->buf, cap);
+    if (buf == NULL) {
+      out->failed = 1;
+      return -1;
+    }
+    out->buf = buf;
+    out->cap = cap;
+  }
+  if (n > 0) {
+    memcpy(out->buf + out->len, msg, n);
+    out->len += n;
+  }
+  out->buf[out->len] = '\0';
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT moonbit_bytes_t mb_lmdb_reader_list(uint64_t env) {
+  MbReaderList out = { NULL, 0, 0, 0 };
+  int rc = mdb_reader_list(mb_env(env), mb_reader_list_cb, &out);
+  if (out.failed) {
+    rc = MB_ERR_NOMEM;
+  } else if (rc > 0) {
+    rc = 0;
+  }
+  mb_last_rc = (int32_t)rc;
+  moonbit_bytes_t result = rc == 0
+      ? mb_bytes_from(out.buf == NULL ? "" : out.buf, out.len)
+      : mb_bytes_from("", 0);
+  free(out.buf);
+  return result;
+}
+
 MOONBIT_FFI_EXPORT int64_t *mb_lmdb_env_info(uint64_t env) {
   int64_t *out = moonbit_make_int64_array_raw(6);
   for (int i = 0; i < 6; i++) {

@@ -169,6 +169,7 @@ pub fn Environment::open_database(Self, name? : String, flags? : DbFlags) -> Dat
 pub fn Environment::path(Self) -> String raise LmdbError
 pub fn[T] Environment::read_transaction(Self, (Transaction) -> T raise) -> T raise
 pub fn Environment::reader_check(Self) -> UInt32 raise LmdbError
+pub fn Environment::reader_list(Self) -> Array[ReaderInfo] raise LmdbError
 pub fn Environment::set_flags(Self, EnvFlags, on? : Bool) -> Unit raise LmdbError
 pub fn Environment::set_mapsize(Self, UInt64) -> Unit raise LmdbError
 pub fn Environment::set_max_dbs(Self, UInt32) -> Unit raise LmdbError
@@ -176,6 +177,14 @@ pub fn Environment::set_max_readers(Self, UInt32) -> Unit raise LmdbError
 pub fn Environment::stat(Self) -> Stat raise LmdbError
 pub fn Environment::sync(Self, force? : Bool) -> Unit raise LmdbError
 pub fn[T] Environment::write_transaction(Self, (Transaction) -> T raise) -> T raise
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ReaderInfo {
+  pid : UInt64
+  thread : String
+  txnid : UInt64?
+  raw : String
+}
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Stat {

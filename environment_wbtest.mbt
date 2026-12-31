@@ -144,3 +144,29 @@ test "read-only environment rejects writes and database creation" {
   }
   remove_tree(dir)
 }
+
+///|
+test "environment lists active readers" {
+  with_env(fn(env, _dir) raise {
+    assert_eq(env.reader_list().length(), 0)
+    let txn = env.begin_read()
+    let readers = env.reader_list()
+    assert_true(readers.length() >= 1)
+    let info = readers[0]
+    assert_true(info.pid > 0UL)
+    assert_true(!info.thread.is_empty())
+    assert_true(info.raw.contains(info.thread))
+    match info.txnid {
+      Some(_) => ()
+      None => @test.fail("expected an active reader txnid")
+    }
+    txn.abort()
+  })
+  let dir = temp_dir()
+  errdefer remove_tree(dir)
+  let env = open_env_at(dir)
+  env.close()
+  let closed = expect_lmdb_error(() => env.reader_list())
+  assert_eq(closed.code(), ERR_CLOSED)
+  remove_tree(dir)
+}
