@@ -47,6 +47,31 @@ pub fn EnvFlags::nosync() -> EnvFlags {
 
 ///|
 /// Open the environment read-only.
+///
+/// 完整示例：
+/// ```moonbit check
+/// test {
+///   let path = "/tmp/moon-lmdb-doc-readonly.mdb"
+///   let env = @moonlmdb.Environment::new()
+///   env.set_mapsize(4UL * 1024UL * 1024UL)
+///   env.open(
+///     path,
+///     flags=@moonlmdb.EnvFlags::nosubdir() | @moonlmdb.EnvFlags::nosync(),
+///   )
+///   let db = env.open_database()
+///   db.put_string("k", "v")
+///   env.close()
+///   let ro = @moonlmdb.Environment::new()
+///   ro.set_mapsize(4UL * 1024UL * 1024UL)
+///   ro.open(
+///     path,
+///     flags=@moonlmdb.EnvFlags::nosubdir() | @moonlmdb.EnvFlags::read_only(),
+///   )
+///   let ro_db = ro.open_database()
+///   assert_eq(ro_db.get_string("k"), Some("v"))
+///   ro.close()
+/// }
+/// ```
 pub fn EnvFlags::read_only() -> EnvFlags {
   { bits: 0x20000U, }
 }
@@ -136,6 +161,53 @@ pub fn DbFlags::reverse_key() -> DbFlags {
 
 ///|
 /// Store multiple sorted duplicate values per key.
+///
+/// 完整多值用法示例：
+/// ```moonbit check
+/// test {
+///   let env = @moonlmdb.Environment::new()
+///   env.set_mapsize(4UL * 1024UL * 1024UL)
+///   env.set_max_dbs(4U)
+///   env.open(
+///     "/tmp/moon-lmdb-doc-dupsort.mdb",
+///     flags=@moonlmdb.EnvFlags::nosubdir() | @moonlmdb.EnvFlags::nosync(),
+///   )
+///   let tags = env.open_database(
+///     name="tags",
+///     flags=@moonlmdb.DbFlags::create() | @moonlmdb.DbFlags::dupsort(),
+///   )
+///   tags.clear()
+///   // 同一 key 写入多个 value，自动按序去重
+///   tags.put(b"fruit", b"banana")
+///   tags.put(b"fruit", b"apple")
+///   tags.put(b"fruit", b"cherry")
+///   assert_eq(tags.get(b"fruit"), Some(b"apple"))
+///   // 游标读取全部重复值
+///   env.read_transaction(fn(txn) raise {
+///     let cur = txn.open_cursor(tags)
+///     assert_eq(cur.set(b"fruit"), Some((b"fruit", b"apple")))
+///     assert_eq(cur.count(), 3UL)
+///     assert_eq(cur.next_dup(), Some((b"fruit", b"banana")))
+///     assert_eq(cur.next_dup(), Some((b"fruit", b"cherry")))
+///     assert_eq(cur.next_dup(), None)
+///     assert_eq(cur.get_both(b"fruit", b"banana"), Some((b"fruit", b"banana")))
+///     cur.close()
+///   })
+///   // 删除单个重复值
+///   assert_true(tags.delete_dup(b"fruit", b"banana"))
+///   assert_false(tags.delete_dup(b"fruit", b"banana"))
+///   // 游标删除当前 key 的全部重复值
+///   tags.put(b"fruit", b"date")
+///   let txn = env.begin_write()
+///   let cur = txn.open_cursor(tags)
+///   assert_eq(cur.set(b"fruit"), Some((b"fruit", b"apple")))
+///   assert_true(cur.delete_all_duplicates())
+///   cur.close()
+///   txn.commit()
+///   assert_eq(tags.get(b"fruit"), None)
+///   env.close()
+/// }
+/// ```
 pub fn DbFlags::dupsort() -> DbFlags {
   { bits: 0x04U, }
 }

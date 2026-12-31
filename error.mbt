@@ -131,6 +131,29 @@ pub fn LmdbError::is_not_found(self : LmdbError) -> Bool {
 
 ///|
 /// True when the error is LMDB `MDB_KEYEXIST`.
+///
+/// 完整示例：
+/// ```moonbit check
+/// test {
+///   let env = @moonlmdb.Environment::new()
+///   env.set_mapsize(4UL * 1024UL * 1024UL)
+///   env.open(
+///     "/tmp/moon-lmdb-doc-error.mdb",
+///     flags=@moonlmdb.EnvFlags::nosubdir() | @moonlmdb.EnvFlags::nosync(),
+///   )
+///   let db = env.open_database()
+///   db.clear()
+///   db.put(b"key", b"value")
+///   let conflict = try {
+///     db.put(b"key", b"other", flags=@moonlmdb.WriteFlags::no_overwrite())
+///     false
+///   } catch {
+///     err => err.is_key_exist()
+///   }
+///   assert_true(conflict)
+///   env.close()
+/// }
+/// ```
 pub fn LmdbError::is_key_exist(self : LmdbError) -> Bool {
   self.code() == MDB_KEY_EXIST
 }

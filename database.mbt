@@ -43,6 +43,43 @@ pub fn Database::get(self : Database, key : Bytes) -> Bytes? raise LmdbError {
 
 ///|
 /// Stores `key`/`value` atomically in its own write transaction.
+///
+/// 完整增删改查示例：
+/// ```moonbit check
+/// test {
+///   let env = @moonlmdb.Environment::new()
+///   env.set_mapsize(4UL * 1024UL * 1024UL)
+///   env.open(
+///     "/tmp/moon-lmdb-doc-crud.mdb",
+///     flags=@moonlmdb.EnvFlags::nosubdir() | @moonlmdb.EnvFlags::nosync(),
+///   )
+///   let db = env.open_database()
+///   db.clear()
+///   // 新增
+///   db.put_string("user:1", "alice")
+///   // 读取
+///   assert_eq(db.get_string("user:1"), Some("alice"))
+///   assert_true(db.contains_string("user:1"))
+///   // 修改：同 key 覆盖写
+///   db.put_string("user:1", "alice2")
+///   assert_eq(db.get_string("user:1"), Some("alice2"))
+///   // 删除
+///   assert_true(db.delete_string("user:1"))
+///   assert_eq(db.get_string("user:1"), None)
+///   assert_false(db.delete_string("user:1"))
+///   // 二进制键值的增删改查
+///   let key = b"bin\x00key"
+///   let value = b"\x00\xffpayload"
+///   db.put(key, value)
+///   assert_eq(db.get(key), Some(value))
+///   assert_true(db.contains(key))
+///   db.put(key, b"\x01\x02updated")
+///   assert_eq(db.get(key), Some(b"\x01\x02updated"))
+///   assert_true(db.delete(key))
+///   assert_eq(db.get(key), None)
+///   env.close()
+/// }
+/// ```
 pub fn Database::put(
   self : Database,
   key : Bytes,

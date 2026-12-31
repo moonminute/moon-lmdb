@@ -12,6 +12,23 @@ struct Environment {
 
 ///|
 /// Creates a new, unopened environment handle.
+///
+/// 完整示例：
+/// ```moonbit check
+/// test {
+///   let env = @moonlmdb.Environment::new()
+///   env.set_mapsize(4UL * 1024UL * 1024UL)
+///   env.set_max_dbs(4U)
+///   env.open(
+///     "/tmp/moon-lmdb-doc-basic.mdb",
+///     flags=@moonlmdb.EnvFlags::nosubdir() | @moonlmdb.EnvFlags::nosync(),
+///   )
+///   let db = env.open_database()
+///   db.put_string("hello", "world")
+///   assert_eq(db.get_string("hello"), Some("world"))
+///   env.close()
+/// }
+/// ```
 pub fn Environment::new() -> Environment raise LmdbError {
   let handle = check_i64(mb_lmdb_env_create())
   { handle, opened: false, closed: false, flags: 0U, active_txns: 0, }
@@ -311,6 +328,26 @@ pub fn Environment::close(self : Environment) -> Unit raise LmdbError {
 
 ///|
 /// Begins a read-only transaction.
+///
+/// 完整示例：
+/// ```moonbit check
+/// test {
+///   let env = @moonlmdb.Environment::new()
+///   env.set_mapsize(4UL * 1024UL * 1024UL)
+///   env.open(
+///     "/tmp/moon-lmdb-doc-snapshot.mdb",
+///     flags=@moonlmdb.EnvFlags::nosubdir() | @moonlmdb.EnvFlags::nosync(),
+///   )
+///   let db = env.open_database()
+///   db.put_string("key", "before")
+///   let reader = env.begin_read()
+///   db.put_string("key", "after")
+///   assert_eq(reader.get(db, b"key"), Some(b"before"))
+///   reader.abort()
+///   assert_eq(db.get_string("key"), Some("after"))
+///   env.close()
+/// }
+/// ```
 pub fn Environment::begin_read(
   self : Environment,
 ) -> Transaction raise LmdbError {
@@ -359,6 +396,38 @@ pub fn Environment::begin(
 ///
 /// `Database` handles do not need to be closed individually: LMDB releases all
 /// database handles when the environment is closed.
+///
+/// 完整示例：
+/// ```moonbit check
+/// test {
+///   let env = @moonlmdb.Environment::new()
+///   env.set_mapsize(4UL * 1024UL * 1024UL)
+///   env.set_max_dbs(4U)
+///   env.open(
+///     "/tmp/moon-lmdb-doc-cursor.mdb",
+///     flags=@moonlmdb.EnvFlags::nosubdir() | @moonlmdb.EnvFlags::nosync(),
+///   )
+///   let tags = env.open_database(
+///     name="tags",
+///     flags=@moonlmdb.DbFlags::create() | @moonlmdb.DbFlags::dupsort(),
+///   )
+///   tags.clear()
+///   env.write_transaction(fn(txn) raise {
+///     txn.put(tags, b"fruit", b"banana")
+///     txn.put(tags, b"fruit", b"apple")
+///     txn.put(tags, b"veg", b"carrot")
+///   })
+///   env.read_transaction(fn(txn) raise {
+///     let cur = txn.open_cursor(tags)
+///     assert_eq(cur.set(b"fruit"), Some((b"fruit", b"apple")))
+///     assert_eq(cur.count(), 2UL)
+///     assert_eq(cur.next_dup(), Some((b"fruit", b"banana")))
+///     assert_eq(cur.seek(b"veg"), Some((b"veg", b"carrot")))
+///     cur.close()
+///   })
+///   env.close()
+/// }
+/// ```
 pub fn Environment::open_database(
   self : Environment,
   name? : String,

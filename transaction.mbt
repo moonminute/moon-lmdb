@@ -81,6 +81,28 @@ pub fn Transaction::is_read_only(self : Transaction) -> Bool {
 /// Ends the current snapshot of a read-only transaction while keeping its
 /// handle for `renew`. Raises `ERR_INVALID_ARGUMENT` for write transactions.
 /// The transaction is inactive until `renew` is called; `abort` frees the handle.
+///
+/// 完整示例：
+/// ```moonbit check
+/// test {
+///   let env = @moonlmdb.Environment::new()
+///   env.set_mapsize(4UL * 1024UL * 1024UL)
+///   env.open(
+///     "/tmp/moon-lmdb-doc-renew.mdb",
+///     flags=@moonlmdb.EnvFlags::nosubdir() | @moonlmdb.EnvFlags::nosync(),
+///   )
+///   let db = env.open_database()
+///   db.put_string("k", "v1")
+///   let txn = env.begin_read()
+///   assert_eq(txn.get(db, b"k"), Some(b"v1"))
+///   txn.reset()
+///   db.put_string("k", "v2")
+///   txn.renew()
+///   assert_eq(txn.get(db, b"k"), Some(b"v2"))
+///   txn.abort()
+///   env.close()
+/// }
+/// ```
 pub fn Transaction::reset(self : Transaction) -> Unit raise LmdbError {
   self.require_active()
   if !self.read_only {
@@ -134,6 +156,35 @@ fn Transaction::finish_bookkeeping(self : Transaction) -> Unit {
 /// parent after the child commits and become durable only when the outermost
 /// transaction commits. While a child is active, operations on the parent
 /// (including `commit` and `abort`) raise `ERR_BUSY`; finish the child first.
+///
+/// 完整示例：
+/// ```moonbit check
+/// test {
+///   let env = @moonlmdb.Environment::new()
+///   env.set_mapsize(4UL * 1024UL * 1024UL)
+///   env.open(
+///     "/tmp/moon-lmdb-doc-nested.mdb",
+///     flags=@moonlmdb.EnvFlags::nosubdir() | @moonlmdb.EnvFlags::nosync(),
+///   )
+///   let db = env.open_database()
+///   db.clear()
+///   env.write_transaction(fn(txn) raise {
+///     txn.put(db, b"parent", b"1")
+///     let child = txn.begin_nested()
+///     child.put(db, b"child", b"2")
+///     child.commit()
+///   })
+///   assert_eq(db.get(b"parent"), Some(b"1"))
+///   assert_eq(db.get(b"child"), Some(b"2"))
+///   let txn = env.begin_write()
+///   let child = txn.begin_nested()
+///   child.put(db, b"rolled", b"back")
+///   child.abort()
+///   txn.abort()
+///   assert_eq(db.get(b"rolled"), None)
+///   env.close()
+/// }
+/// ```
 pub fn Transaction::begin_nested(
   self : Transaction,
 ) -> Transaction raise LmdbError {
@@ -161,6 +212,30 @@ pub fn Transaction::begin_nested(
 /// Commits the transaction. The transaction is finished even if the commit
 /// fails. Raises `ERR_BUSY` while cursors opened from it are still open or
 /// while a nested child transaction is active.
+///
+/// 完整示例：
+/// ```moonbit check
+/// test {
+///   let env = @moonlmdb.Environment::new()
+///   env.set_mapsize(4UL * 1024UL * 1024UL)
+///   env.open(
+///     "/tmp/moon-lmdb-doc-txn.mdb",
+///     flags=@moonlmdb.EnvFlags::nosubdir() | @moonlmdb.EnvFlags::nosync(),
+///   )
+///   let db = env.open_database()
+///   db.clear()
+///   let txn = env.begin_write()
+///   txn.put(db, b"k1", b"v1")
+///   txn.put(db, b"k2", b"v2")
+///   txn.commit()
+///   assert_eq(db.get(b"k1"), Some(b"v1"))
+///   let rolled = env.begin_write()
+///   rolled.put(db, b"k3", b"v3")
+///   rolled.abort()
+///   assert_eq(db.get(b"k3"), None)
+///   env.close()
+/// }
+/// ```
 pub fn Transaction::commit(self : Transaction) -> Unit raise LmdbError {
   self.require_active()
   if self.open_cursors > 0 {
