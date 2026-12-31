@@ -407,6 +407,70 @@ pub fn Transaction::get_all_duplicates(
 }
 
 ///|
+fn Transaction::delete_matching(
+  self : Transaction,
+  db : Database,
+  prefix : Bytes?,
+  start : Bytes,
+  end : Bytes?,
+) -> UInt64 raise LmdbError {
+  self.require_db(db)
+  self.require_writable()
+  let is_dupsort = (self.database_flags(db).bits() & 0x04U) != 0U
+  let cur = self.open_cursor(db)
+  errdefer cur.close()
+  let mut deleted = 0UL
+  let mut item = if start.length() == 0 { cur.first() } else { cur.seek(start) }
+  while item is Some(pair) {
+    let key = pair.0
+    match prefix {
+      Some(p) => if p.length() > 0 && !key.has_prefix(p[:]) { break }
+      None => ()
+    }
+    match end {
+      Some(limit) => if key.lexical_compare(limit) >= 0 { break }
+      None => ()
+    }
+    if is_dupsort {
+      deleted += cur.count()
+      let _ = cur.delete_all_duplicates()
+    } else {
+      let _ = cur.delete()
+      deleted += 1UL
+    }
+    item = cur.next()
+  }
+  cur.close()
+  deleted
+}
+
+///|
+/// Deletes all entries whose key starts with `prefix` in this write
+/// transaction. Returns the number of key/value pairs deleted (in a `dupsort`
+/// database each duplicate value is counted).
+pub fn Transaction::delete_prefix(
+  self : Transaction,
+  db : Database,
+  prefix : Bytes,
+) -> UInt64 raise LmdbError {
+  self.delete_matching(db, Some(prefix), prefix, None)
+}
+
+///|
+/// Deletes all entries with `start <= key < end` in this write transaction.
+/// When `end` is omitted, deletes through the last key. Returns the number of
+/// key/value pairs deleted (in a `dupsort` database each duplicate value is
+/// counted).
+pub fn Transaction::delete_range(
+  self : Transaction,
+  db : Database,
+  start : Bytes,
+  end? : Bytes,
+) -> UInt64 raise LmdbError {
+  self.delete_matching(db, None, start, end)
+}
+
+///|
 /// Returns the number of duplicate values stored under one key.
 ///
 /// Returns `0` when the key is absent, `1` for a key in a regular

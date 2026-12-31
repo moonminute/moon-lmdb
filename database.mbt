@@ -231,6 +231,72 @@ pub fn Database::put(
 }
 
 ///|
+/// Deletes all entries whose key starts with `prefix` in its own write
+/// transaction. Returns the number of key/value pairs deleted (in a `dupsort`
+/// database each duplicate value is counted).
+pub fn Database::delete_prefix(
+  self : Database,
+  prefix : Bytes,
+) -> UInt64 raise LmdbError {
+  self.require_usable()
+  let txn = self.env.begin_write()
+  errdefer txn.abort_quiet()
+  let deleted = txn.delete_prefix(self, prefix)
+  txn.commit()
+  deleted
+}
+
+///|
+/// Deletes all entries with `start <= key < end` in its own write transaction.
+/// When `end` is omitted, deletes through the last key. Returns the number of
+/// key/value pairs deleted (in a `dupsort` database each duplicate value is
+/// counted).
+///
+/// 完整示例：
+/// ```moonbit check
+/// test {
+///   let env = @moonlmdb.Environment::new()
+///   env.set_mapsize(4UL * 1024UL * 1024UL)
+///   env.open(
+///     "/tmp/moon-lmdb-doc-delete-range.mdb",
+///     flags=@moonlmdb.EnvFlags::nosubdir() | @moonlmdb.EnvFlags::nosync(),
+///   )
+///   let db = env.open_database()
+///   db.clear()
+///   db.put(b"a", b"1")
+///   db.put(b"ab", b"2")
+///   db.put(b"b", b"3")
+///   db.put(b"ba", b"4")
+///   db.put(b"c", b"5")
+///   assert_eq(db.delete_range(b"ab", end=b"c"), 3)
+///   assert_eq(db.get(b"a"), Some(b"1"))
+///   assert_eq(db.get(b"c"), Some(b"5"))
+///   db.put(b"pre1", b"x")
+///   db.put(b"pre2", b"y")
+///   db.put(b"other", b"z")
+///   assert_eq(db.delete_prefix(b"pre"), 2)
+///   assert_eq(db.get(b"pre1"), None)
+///   assert_eq(db.get(b"other"), Some(b"z"))
+///   env.close()
+/// }
+/// ```
+pub fn Database::delete_range(
+  self : Database,
+  start : Bytes,
+  end? : Bytes,
+) -> UInt64 raise LmdbError {
+  self.require_usable()
+  let txn = self.env.begin_write()
+  errdefer txn.abort_quiet()
+  let deleted = match end {
+    Some(limit) => txn.delete_range(self, start, end=limit)
+    None => txn.delete_range(self, start)
+  }
+  txn.commit()
+  deleted
+}
+
+///|
 /// Returns the number of duplicate values stored under one key.
 ///
 /// Returns `0` when the key is absent, `1` for a key in a regular

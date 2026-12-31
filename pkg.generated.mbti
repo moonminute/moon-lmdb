@@ -109,6 +109,8 @@ pub fn Database::contains_string(Self, String) -> Bool raise LmdbError
 pub fn Database::count_duplicates(Self, Bytes) -> UInt64 raise LmdbError
 pub fn Database::delete(Self, Bytes) -> Bool raise LmdbError
 pub fn Database::delete_dup(Self, Bytes, Bytes) -> Bool raise LmdbError
+pub fn Database::delete_prefix(Self, Bytes) -> UInt64 raise LmdbError
+pub fn Database::delete_range(Self, Bytes, end? : Bytes) -> UInt64 raise LmdbError
 pub fn Database::delete_string(Self, String) -> Bool raise LmdbError
 pub fn Database::get(Self, Bytes) -> Bytes? raise LmdbError
 pub fn Database::get_all_duplicates(Self, Bytes) -> Array[Bytes] raise LmdbError
@@ -216,6 +218,8 @@ pub fn Transaction::count_duplicates(Self, Database, Bytes) -> UInt64 raise Lmdb
 pub fn Transaction::database_flags(Self, Database) -> DbFlags raise LmdbError
 pub fn Transaction::delete(Self, Database, Bytes) -> Bool raise LmdbError
 pub fn Transaction::delete_dup(Self, Database, Bytes, Bytes) -> Bool raise LmdbError
+pub fn Transaction::delete_prefix(Self, Database, Bytes) -> UInt64 raise LmdbError
+pub fn Transaction::delete_range(Self, Database, Bytes, end? : Bytes) -> UInt64 raise LmdbError
 pub fn Transaction::drop_database(Self, Database) -> Unit raise LmdbError
 pub fn Transaction::get(Self, Database, Bytes) -> Bytes? raise LmdbError
 pub fn Transaction::get_all_duplicates(Self, Database, Bytes) -> Array[Bytes] raise LmdbError

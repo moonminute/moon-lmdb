@@ -176,3 +176,48 @@ test "count_duplicates counts one key without reading all values" {
     })
   })
 }
+
+///|
+test "delete_prefix and delete_range remove matching entries" {
+  with_env(fn(env, _dir) raise {
+    let db = env.open_database()
+    env.write_transaction(fn(txn) raise {
+      txn.put(db, b"a", b"1")
+      txn.put(db, b"ab", b"2")
+      txn.put(db, b"abc", b"3")
+      txn.put(db, b"b", b"4")
+      txn.put(db, b"ba", b"5")
+      txn.put(db, b"c", b"6")
+    })
+    assert_eq(db.delete_prefix(b"ab"), 2)
+    assert_eq(db.get(b"a"), Some(b"1"))
+    assert_eq(db.get(b"ab"), None)
+    assert_eq(db.get(b"abc"), None)
+    assert_eq(db.get(b"b"), Some(b"4"))
+    assert_eq(db.delete_range(b"b", end=b"c"), 2)
+    assert_eq(db.get(b"b"), None)
+    assert_eq(db.get(b"ba"), None)
+    assert_eq(db.get(b"c"), Some(b"6"))
+    assert_eq(db.delete_range(b"c", end=b"c"), 0UL)
+    assert_eq(db.delete_range(b"c"), 1UL)
+    assert_eq(db.get(b"c"), None)
+    let tags = env.open_database(
+      name="tags",
+      flags=DbFlags::create() | DbFlags::dupsort(),
+    )
+    tags.put(b"fruit", b"apple")
+    tags.put(b"fruit", b"banana")
+    tags.put(b"veg", b"carrot")
+    assert_eq(tags.delete_prefix(b"fruit"), 2)
+    assert_eq(tags.get(b"fruit"), None)
+    assert_eq(tags.get(b"veg"), Some(b"carrot"))
+    let read_txn = env.begin_read()
+    let read_only = expect_lmdb_error(() => read_txn.delete_prefix(tags, b"veg"))
+    assert_eq(read_only.code(), ERR_READ_ONLY)
+    read_txn.abort()
+    let txn = env.begin_write()
+    assert_eq(txn.delete_range(tags, b"veg"), 1UL)
+    txn.abort()
+    assert_eq(tags.get(b"veg"), Some(b"carrot"))
+  })
+}
