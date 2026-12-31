@@ -44,7 +44,7 @@ env.close()
 - `Environment`：`open` / `close`、`set_mapsize` / `set_max_dbs` / `set_max_readers`、`begin_read` / `begin_write`、`read_transaction` / `write_transaction`、`open_database`、`sync` / `copy`、`info` / `stat`
 - `Transaction`：`put` / `get` / `delete` / `delete_dup` / `clear` / `drop_database`、`begin_nested`、`open_cursor`、`stat`、`commit` / `abort`
 - `Database`：`put` / `get` / `delete` / `contains` / `clear`、`put_string` / `get_string`、`stat`、`name`
-- `Cursor`：`first` / `last` / `next` / `prev`、`set` / `seek` / `get_both` / `current`、`put` / `delete` / `count` / `collect_all`、`close`
+- `Cursor`：`first` / `last` / `next` / `prev`、`set` / `seek` / `get_both` / `current`、`put` / `delete` / `delete_all_duplicates` / `count` / `collect_all`、`close`
 
 ## 构建与测试
 

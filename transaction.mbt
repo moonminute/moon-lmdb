@@ -278,10 +278,12 @@ pub fn Transaction::clear(
 ///|
 /// Deletes the database and closes its handle (`mdb_drop` with `del=1`).
 ///
-/// Works for both named databases and the main (unnamed) database. After this
-/// call the given `Database` handle and copies of it are unusable; reopen the
-/// database with `Environment::open_database` to access or recreate it. Other
-/// separately opened handles for the same database are not tracked.
+/// Works for both named databases and the main (unnamed) database. LMDB may
+/// raise `MDB_DBIS_BUSY` when dropping the main database while named database
+/// handles remain open. After this call the given `Database` handle and copies
+/// of it are unusable; reopen the database with `Environment::open_database` to
+/// access or recreate it. Other separately opened handles for the same database
+/// are not tracked.
 pub fn Transaction::drop_database(
   self : Transaction,
   db : Database,

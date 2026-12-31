@@ -148,3 +148,49 @@ test "empty database cursor returns none" {
     })
   })
 }
+
+///|
+test "cursor deletes all duplicates for current key" {
+  with_env(fn(env, _dir) raise {
+    let db = env.open_database(
+      name="tags",
+      flags=DbFlags::create() | DbFlags::dupsort(),
+    )
+    db.put(b"fruit", b"apple")
+    db.put(b"fruit", b"banana")
+    db.put(b"fruit", b"cherry")
+    db.put(b"veg", b"carrot")
+    let txn = env.begin_write()
+    let cur = txn.open_cursor(db)
+    assert_eq(cur.set(b"fruit"), Some((b"fruit", b"apple")))
+    assert_true(cur.delete_all_duplicates())
+    assert_eq(cur.set(b"fruit"), None)
+    assert_eq(cur.seek(b"fruit"), Some((b"veg", b"carrot")))
+    cur.close()
+    txn.commit()
+    assert_eq(db.get(b"fruit"), None)
+    assert_eq(db.get(b"veg"), Some(b"carrot"))
+    let read_txn = env.begin_read()
+    let read_cur = read_txn.open_cursor(db)
+    let read_only = expect_lmdb_error(() => read_cur.delete_all_duplicates())
+    assert_eq(read_only.code(), ERR_READ_ONLY)
+    read_cur.close()
+    read_txn.abort()
+    let plain = env.open_database(name="plain", flags=DbFlags::create())
+    plain.put(b"k", b"v")
+    let plain_txn = env.begin_write()
+    let plain_cur = plain_txn.open_cursor(plain)
+    assert_eq(plain_cur.set(b"k"), Some((b"k", b"v")))
+    assert_true(plain_cur.delete_all_duplicates())
+    assert_eq(plain_cur.set(b"k"), None)
+    plain_cur.close()
+    plain_txn.commit()
+    assert_eq(plain.get(b"k"), None)
+    let empty_txn = env.begin_write()
+    let empty_cur = empty_txn.open_cursor(plain)
+    let unpositioned = expect_lmdb_error(() => empty_cur.delete_all_duplicates())
+    assert_eq(unpositioned.code(), 22)
+    empty_cur.close()
+    empty_txn.abort()
+  })
+}

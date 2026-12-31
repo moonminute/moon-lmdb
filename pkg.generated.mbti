@@ -55,6 +55,7 @@ pub fn Cursor::collect_all(Self) -> Array[(Bytes, Bytes)] raise LmdbError
 pub fn Cursor::count(Self) -> UInt64 raise LmdbError
 pub fn Cursor::current(Self) -> (Bytes, Bytes)? raise LmdbError
 pub fn Cursor::delete(Self) -> Bool raise LmdbError
+pub fn Cursor::delete_all_duplicates(Self) -> Bool raise LmdbError
 pub fn Cursor::first(Self) -> (Bytes, Bytes)? raise LmdbError
 pub fn Cursor::first_dup(Self) -> (Bytes, Bytes)? raise LmdbError
 pub fn Cursor::get_both(Self, Bytes, Bytes) -> (Bytes, Bytes)? raise LmdbError

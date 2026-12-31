@@ -229,6 +229,27 @@ pub fn Cursor::delete(self : Cursor) -> Bool raise LmdbError {
 }
 
 ///|
+/// Deletes all duplicate values for the current key (`MDB_NODUPDATA`).
+///
+/// For databases opened with `DbFlags::dupsort()`, the key itself is removed
+/// once all of its duplicate values are deleted. On a regular (non-`dupsort`)
+/// database LMDB ignores the flag and deletes the current single entry, just
+/// like `delete`. Raises LMDB `EINVAL` when the cursor is not positioned on an
+/// item.
+pub fn Cursor::delete_all_duplicates(self : Cursor) -> Bool raise LmdbError {
+  self.require_active()
+  if self.txn.read_only {
+    raise LmdbError::from_code(ERR_READ_ONLY)
+  }
+  let rc = mb_lmdb_cursor_del(self.handle, 0x20U).to_int()
+  if rc == MDB_NOT_FOUND {
+    return false
+  }
+  check_rc(rc)
+  true
+}
+
+///|
 /// Number of duplicate values for the current key.
 pub fn Cursor::count(self : Cursor) -> UInt64 raise LmdbError {
   self.require_active()
