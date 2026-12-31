@@ -94,3 +94,30 @@ test "stats reflect inserts and clear empties the database" {
     assert_eq(db.get(b"k0"), None)
   })
 }
+
+///|
+test "get_all_duplicates returns only one key's sorted values" {
+  with_env(fn(env, _dir) raise {
+    let tags = env.open_database(
+      name="tags",
+      flags=DbFlags::create() | DbFlags::dupsort(),
+    )
+    tags.put(b"fruit", b"banana")
+    tags.put(b"fruit", b"apple")
+    tags.put(b"fruit", b"cherry")
+    tags.put(b"fruit", b"fig")
+    tags.put(b"veg", b"carrot")
+    assert_eq(tags.get_all_duplicates(b"fruit"), [
+      b"apple", b"banana", b"cherry", b"fig",
+    ])
+    assert_eq(tags.get_all_duplicates(b"missing"), [])
+    env.write_transaction(fn(txn) raise {
+      txn.put(tags, b"uncommitted", b"x")
+      assert_eq(txn.get_all_duplicates(tags, b"uncommitted"), [b"x"])
+    })
+    let plain = env.open_database(name="plain", flags=DbFlags::create())
+    plain.put(b"k", b"v")
+    assert_eq(plain.get_all_duplicates(b"k"), [b"v"])
+    assert_eq(plain.get_all_duplicates(b"absent"), [])
+  })
+}

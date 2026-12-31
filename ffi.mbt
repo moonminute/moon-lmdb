@@ -182,6 +182,13 @@ extern "c" fn mb_lmdb_cursor_put(
 ) -> Int32 = "mb_lmdb_cursor_put"
 
 ///|
+extern "c" fn mb_lmdb_cursor_get_fixed_multiple(
+  cursor : UInt64,
+  op : UInt32,
+  value_size : UInt32,
+) -> FixedArray[Bytes] = "mb_lmdb_cursor_get_fixed_multiple"
+
+///|
 extern "c" fn mb_lmdb_cursor_del(cursor : UInt64, flags : UInt32) -> Int32 = "mb_lmdb_cursor_del"
 
 ///|

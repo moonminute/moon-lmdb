@@ -333,6 +333,37 @@ pub fn Transaction::get(
 }
 
 ///|
+/// Returns all duplicate values for one key in sorted order.
+///
+/// This only reads duplicates of the given key, not all keys in the database.
+/// For a regular (non-`dupsort`) database the result contains at most the
+/// single value stored under `key`; returns an empty array when the key is
+/// absent.
+pub fn Transaction::get_all_duplicates(
+  self : Transaction,
+  db : Database,
+  key : Bytes,
+) -> Array[Bytes] raise LmdbError {
+  self.require_db(db)
+  let is_dupsort = (self.database_flags(db).bits() & 0x04U) != 0U
+  let cur = self.open_cursor(db)
+  errdefer cur.close()
+  let values : Array[Bytes] = []
+  if cur.set(key) is Some(pair) {
+    values.push(pair.1)
+    if is_dupsort {
+      let mut next = cur.next_dup()
+      while next is Some(item) {
+        values.push(item.1)
+        next = cur.next_dup()
+      }
+    }
+  }
+  cur.close()
+  values
+}
+
+///|
 /// Deletes `key` (and all of its duplicate values). Returns `true` if an item
 /// was deleted and `false` when the key was absent.
 pub fn Transaction::delete(

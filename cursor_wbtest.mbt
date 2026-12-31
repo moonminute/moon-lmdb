@@ -194,3 +194,62 @@ test "cursor deletes all duplicates for current key" {
     empty_txn.abort()
   })
 }
+
+///|
+test "fixed-size duplicate batch reads page through duplicates" {
+  with_env(fn(env, _dir) raise {
+    let db = env.open_database(
+      name="fixed",
+      flags=DbFlags::create() | DbFlags::dupsort() | DbFlags::dup_fixed(),
+    )
+    env.write_transaction(fn(txn) raise {
+      for i = 0; i < 1200; i = i + 1 {
+        let value = Bytes::makei(4, j => {
+          if j == 0 {
+            b'\x00'
+          } else if j == 1 {
+            b'\x00'
+          } else if j == 2 {
+            (i / 256).to_byte()
+          } else {
+            (i % 256).to_byte()
+          }
+        })
+        txn.put(db, b"nums", value)
+      }
+    })
+    env.read_transaction(fn(txn) raise {
+      let cur = txn.open_cursor(db)
+      assert_eq(cur.set(b"nums"), Some((b"nums", b"\x00\x00\x00\x00")))
+      let first = cur.get_fixed_dup_batch(4)
+      assert_true(first.length() > 0)
+      assert_true(first.length() < 1200)
+      let second = cur.next_fixed_dup_batch(4)
+      assert_true(second.length() > 0)
+      assert_eq(first.length() + second.length(), 1200)
+      assert_eq(first[0], b"\x00\x00\x00\x00")
+      assert_eq(second[second.length() - 1], b"\x00\x00\x04\xaf")
+      let back = cur.prev_fixed_dup_batch(4)
+      assert_eq(back.length(), first.length())
+      assert_eq(back[0], b"\x00\x00\x00\x00")
+      let back_prev = cur.prev_fixed_dup_batch(4)
+      assert_true(back_prev.is_empty())
+      let forward = cur.next_fixed_dup_batch(4)
+      assert_eq(forward.length(), second.length())
+      let exhausted = cur.next_fixed_dup_batch(4)
+      assert_true(exhausted.is_empty())
+      cur.close()
+    })
+    let plain = env.open_database(name="plain", flags=DbFlags::create())
+    plain.put(b"k", b"v")
+    let txn = env.begin_read()
+    let cur = txn.open_cursor(plain)
+    assert_eq(cur.set(b"k"), Some((b"k", b"v")))
+    let incompatible = expect_lmdb_error(() => cur.get_fixed_dup_batch(4))
+    assert_eq(incompatible.code(), MDB_INCOMPATIBLE)
+    let bad_size = expect_lmdb_error(() => cur.get_fixed_dup_batch(0))
+    assert_eq(bad_size.code(), ERR_INVALID_ARGUMENT)
+    cur.close()
+    txn.abort()
+  })
+}

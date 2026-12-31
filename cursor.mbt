@@ -250,6 +250,78 @@ pub fn Cursor::delete_all_duplicates(self : Cursor) -> Bool raise LmdbError {
 }
 
 ///|
+const CURSOR_GET_MULTIPLE : UInt32 = 5U
+
+///|
+const CURSOR_NEXT_MULTIPLE : UInt32 = 10U
+
+///|
+const CURSOR_PREV_MULTIPLE : UInt32 = 18U
+
+///|
+fn Cursor::fixed_size_multiple(
+  self : Cursor,
+  op : UInt32,
+  value_size : Int32,
+) -> Array[Bytes] raise LmdbError {
+  self.require_active()
+  if value_size <= 0 {
+    raise LmdbError(ERR_INVALID_ARGUMENT, "value_size must be positive")
+  }
+  let fixed = mb_lmdb_cursor_get_fixed_multiple(
+    self.handle,
+    op,
+    value_size.reinterpret_as_uint(),
+  )
+  let rc = mb_lmdb_last_error().to_int()
+  if rc == MDB_NOT_FOUND {
+    return []
+  }
+  check_rc(rc)
+  let values : Array[Bytes] = []
+  for item in fixed {
+    values.push(item)
+  }
+  values
+}
+
+///|
+/// Reads up to one LMDB page of fixed-size duplicate values starting at the
+/// current cursor position (`MDB_GET_MULTIPLE`).
+///
+/// Only valid for databases opened with
+/// `DbFlags::dupsort() | DbFlags::dup_fixed()`. `value_size` is the fixed byte
+/// length of every duplicate value. Returns an empty array when no more values
+/// are available.
+pub fn Cursor::get_fixed_dup_batch(
+  self : Cursor,
+  value_size : Int32,
+) -> Array[Bytes] raise LmdbError {
+  self.fixed_size_multiple(CURSOR_GET_MULTIPLE, value_size)
+}
+
+///|
+/// Reads the next LMDB page of fixed-size duplicate values
+/// (`MDB_NEXT_MULTIPLE`). Returns an empty array when exhausted.
+pub fn Cursor::next_fixed_dup_batch(
+  self : Cursor,
+  value_size : Int32,
+) -> Array[Bytes] raise LmdbError {
+  self.fixed_size_multiple(CURSOR_NEXT_MULTIPLE, value_size)
+}
+
+///|
+/// Reads the previous LMDB page of fixed-size duplicate values
+/// (`MDB_PREV_MULTIPLE`). Returns an empty array when no previous page exists.
+pub fn Cursor::prev_fixed_dup_batch(
+  self : Cursor,
+  value_size : Int32,
+) -> Array[Bytes] raise LmdbError {
+  self.fixed_size_multiple(CURSOR_PREV_MULTIPLE, value_size)
+}
+
+///|
+/// Number of duplicate values for the current key.///|
 /// Number of duplicate values for the current key.
 pub fn Cursor::count(self : Cursor) -> UInt64 raise LmdbError {
   self.require_active()

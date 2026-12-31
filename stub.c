@@ -20,6 +20,8 @@
 
 /* Bridge-private error for failed temporary C allocations. */
 #define MB_ERR_NOMEM (-1)
+/* Must match ERR_INVALID_ARGUMENT in error.mbt. */
+#define MB_ERR_INVALID_ARGUMENT 10001
 
 /* Last LMDB status for calls that return copied payload instead of a status. */
 static MB_TLS int32_t mb_last_rc = 0;
@@ -486,6 +488,45 @@ MOONBIT_FFI_EXPORT int32_t mb_lmdb_cursor_put(
       &k,
       &v,
       (unsigned int)flags);
+}
+
+MOONBIT_FFI_EXPORT void **mb_lmdb_cursor_get_fixed_multiple(
+    uint64_t cursor,
+    uint32_t op,
+    uint32_t value_size) {
+  MDB_val k;
+  MDB_val v;
+  memset(&k, 0, sizeof(k));
+  memset(&v, 0, sizeof(v));
+  int rc = mdb_cursor_get(
+      mb_cursor(cursor),
+      &k,
+      &v,
+      (MDB_cursor_op)op);
+  mb_last_rc = (int32_t)rc;
+  size_t count = 0;
+  if (rc == 0) {
+    if (value_size == 0 || v.mv_size % value_size != 0) {
+      mb_last_rc = MB_ERR_INVALID_ARGUMENT;
+    } else {
+      count = v.mv_size / value_size;
+      if (count > (size_t)INT32_MAX) {
+        mb_last_rc = MB_ERR_INVALID_ARGUMENT;
+        count = 0;
+      }
+    }
+  }
+  void **items = moonbit_make_ref_array_raw((int32_t)count);
+  if (rc == 0 && mb_last_rc == 0) {
+    for (size_t i = 0; i < count; i++) {
+      items[i] = mb_bytes_from(
+          v.mv_data == NULL
+              ? NULL
+              : (const char *)v.mv_data + i * (size_t)value_size,
+          (size_t)value_size);
+    }
+  }
+  return items;
 }
 
 MOONBIT_FFI_EXPORT int32_t mb_lmdb_cursor_del(uint64_t cursor, uint32_t flags) {

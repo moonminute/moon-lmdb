@@ -60,15 +60,18 @@ pub fn Cursor::first(Self) -> (Bytes, Bytes)? raise LmdbError
 pub fn Cursor::first_dup(Self) -> (Bytes, Bytes)? raise LmdbError
 pub fn Cursor::get_both(Self, Bytes, Bytes) -> (Bytes, Bytes)? raise LmdbError
 pub fn Cursor::get_both_range(Self, Bytes, Bytes) -> (Bytes, Bytes)? raise LmdbError
+pub fn Cursor::get_fixed_dup_batch(Self, Int32) -> Array[Bytes] raise LmdbError
 pub fn Cursor::is_closed(Self) -> Bool
 pub fn Cursor::last(Self) -> (Bytes, Bytes)? raise LmdbError
 pub fn Cursor::last_dup(Self) -> (Bytes, Bytes)? raise LmdbError
 pub fn Cursor::next(Self) -> (Bytes, Bytes)? raise LmdbError
 pub fn Cursor::next_dup(Self) -> (Bytes, Bytes)? raise LmdbError
+pub fn Cursor::next_fixed_dup_batch(Self, Int32) -> Array[Bytes] raise LmdbError
 pub fn Cursor::next_nodup(Self) -> (Bytes, Bytes)? raise LmdbError
 pub fn Cursor::op(Self, CursorOp, key? : Bytes, value? : Bytes) -> (Bytes, Bytes)? raise LmdbError
 pub fn Cursor::prev(Self) -> (Bytes, Bytes)? raise LmdbError
 pub fn Cursor::prev_dup(Self) -> (Bytes, Bytes)? raise LmdbError
+pub fn Cursor::prev_fixed_dup_batch(Self, Int32) -> Array[Bytes] raise LmdbError
 pub fn Cursor::prev_nodup(Self) -> (Bytes, Bytes)? raise LmdbError
 pub fn Cursor::put(Self, Bytes, Bytes, flags? : WriteFlags) -> Unit raise LmdbError
 pub fn Cursor::seek(Self, Bytes) -> (Bytes, Bytes)? raise LmdbError
@@ -103,6 +106,7 @@ pub fn Database::delete(Self, Bytes) -> Bool raise LmdbError
 pub fn Database::delete_dup(Self, Bytes, Bytes) -> Bool raise LmdbError
 pub fn Database::delete_string(Self, String) -> Bool raise LmdbError
 pub fn Database::get(Self, Bytes) -> Bytes? raise LmdbError
+pub fn Database::get_all_duplicates(Self, Bytes) -> Array[Bytes] raise LmdbError
 pub fn Database::get_string(Self, String) -> String? raise LmdbError
 pub fn Database::name(Self) -> String?
 pub fn Database::put(Self, Bytes, Bytes, flags? : WriteFlags) -> Unit raise LmdbError
@@ -206,6 +210,7 @@ pub fn Transaction::delete(Self, Database, Bytes) -> Bool raise LmdbError
 pub fn Transaction::delete_dup(Self, Database, Bytes, Bytes) -> Bool raise LmdbError
 pub fn Transaction::drop_database(Self, Database) -> Unit raise LmdbError
 pub fn Transaction::get(Self, Database, Bytes) -> Bytes? raise LmdbError
+pub fn Transaction::get_all_duplicates(Self, Database, Bytes) -> Array[Bytes] raise LmdbError
 pub fn Transaction::id(Self) -> UInt64 raise LmdbError
 pub fn Transaction::is_active(Self) -> Bool
 pub fn Transaction::is_read_only(Self) -> Bool

@@ -42,6 +42,49 @@ pub fn Database::get(self : Database, key : Bytes) -> Bytes? raise LmdbError {
 }
 
 ///|
+/// Returns all duplicate values for one key in sorted order.
+///
+/// This only reads duplicates of the given key, not all keys in the database.
+/// For a regular (non-`dupsort`) database the result contains at most the
+/// single value stored under `key`; returns an empty array when the key is
+/// absent.
+///
+/// 完整示例：
+/// ```moonbit check
+/// test {
+///   let env = @moonlmdb.Environment::new()
+///   env.set_mapsize(4UL * 1024UL * 1024UL)
+///   env.set_max_dbs(4U)
+///   env.open(
+///     "/tmp/moon-lmdb-doc-get-all-duplicates.mdb",
+///     flags=@moonlmdb.EnvFlags::nosubdir() | @moonlmdb.EnvFlags::nosync(),
+///   )
+///   let tags = env.open_database(
+///     name="tags",
+///     flags=@moonlmdb.DbFlags::create() | @moonlmdb.DbFlags::dupsort(),
+///   )
+///   tags.clear()
+///   tags.put(b"fruit", b"banana")
+///   tags.put(b"fruit", b"apple")
+///   tags.put(b"fruit", b"cherry")
+///   assert_eq(tags.get_all_duplicates(b"fruit"), [b"apple", b"banana", b"cherry"])
+///   assert_eq(tags.get_all_duplicates(b"missing"), [])
+///   env.close()
+/// }
+/// ```
+pub fn Database::get_all_duplicates(
+  self : Database,
+  key : Bytes,
+) -> Array[Bytes] raise LmdbError {
+  self.require_usable()
+  let txn = self.env.begin_read()
+  errdefer txn.abort_quiet()
+  let values = txn.get_all_duplicates(self, key)
+  txn.abort()
+  values
+}
+
+///|
 /// Stores `key`/`value` atomically in its own write transaction.
 ///
 /// 完整增删改查示例：
