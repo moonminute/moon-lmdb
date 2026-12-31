@@ -74,6 +74,8 @@ pub fn Cursor::prev_dup(Self) -> (Bytes, Bytes)? raise LmdbError
 pub fn Cursor::prev_fixed_dup_batch(Self, Int32) -> Array[Bytes] raise LmdbError
 pub fn Cursor::prev_nodup(Self) -> (Bytes, Bytes)? raise LmdbError
 pub fn Cursor::put(Self, Bytes, Bytes, flags? : WriteFlags) -> Unit raise LmdbError
+pub fn Cursor::put_fixed_dup_batch(Self, Bytes, Array[Bytes], flags? : WriteFlags) -> Int32 raise LmdbError
+pub fn Cursor::put_var_dup_batch(Self, Bytes, Array[Bytes], flags? : WriteFlags) -> Int32 raise LmdbError
 pub fn Cursor::seek(Self, Bytes) -> (Bytes, Bytes)? raise LmdbError
 pub fn Cursor::set(Self, Bytes) -> (Bytes, Bytes)? raise LmdbError
 pub fn Cursor::set_key(Self, Bytes) -> (Bytes, Bytes)? raise LmdbError
@@ -110,7 +112,9 @@ pub fn Database::get_all_duplicates(Self, Bytes) -> Array[Bytes] raise LmdbError
 pub fn Database::get_string(Self, String) -> String? raise LmdbError
 pub fn Database::name(Self) -> String?
 pub fn Database::put(Self, Bytes, Bytes, flags? : WriteFlags) -> Unit raise LmdbError
+pub fn Database::put_fixed_dup_batch(Self, Bytes, Array[Bytes], flags? : WriteFlags) -> Int32 raise LmdbError
 pub fn Database::put_string(Self, String, String, flags? : WriteFlags) -> Unit raise LmdbError
+pub fn Database::put_var_dup_batch(Self, Bytes, Array[Bytes], flags? : WriteFlags) -> Int32 raise LmdbError
 pub fn Database::stat(Self) -> Stat raise LmdbError
 
 #derive(Eq, Hash, @debug.Debug)
@@ -216,6 +220,8 @@ pub fn Transaction::is_active(Self) -> Bool
 pub fn Transaction::is_read_only(Self) -> Bool
 pub fn Transaction::open_cursor(Self, Database) -> Cursor raise LmdbError
 pub fn Transaction::put(Self, Database, Bytes, Bytes, flags? : WriteFlags) -> Unit raise LmdbError
+pub fn Transaction::put_fixed_dup_batch(Self, Database, Bytes, Array[Bytes], flags? : WriteFlags) -> Int32 raise LmdbError
+pub fn Transaction::put_var_dup_batch(Self, Database, Bytes, Array[Bytes], flags? : WriteFlags) -> Int32 raise LmdbError
 pub fn Transaction::renew(Self) -> Unit raise LmdbError
 pub fn Transaction::reset(Self) -> Unit raise LmdbError
 pub fn Transaction::stat(Self, Database) -> Stat raise LmdbError

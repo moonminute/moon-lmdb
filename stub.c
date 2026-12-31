@@ -529,6 +529,34 @@ MOONBIT_FFI_EXPORT void **mb_lmdb_cursor_get_fixed_multiple(
   return items;
 }
 
+MOONBIT_FFI_EXPORT int32_t mb_lmdb_cursor_put_fixed_multiple(
+    uint64_t cursor,
+    moonbit_bytes_t key,
+    int32_t key_len,
+    moonbit_bytes_t payload,
+    int32_t payload_len,
+    uint32_t value_size,
+    uint32_t count,
+    uint32_t flags) {
+  if (value_size == 0 || count == 0 || payload_len < 0 ||
+      (uint64_t)value_size * (uint64_t)count != (uint64_t)payload_len) {
+    return MB_ERR_INVALID_ARGUMENT;
+  }
+  MDB_val k;
+  MDB_val data[2];
+  k.mv_size = (size_t)key_len;
+  k.mv_data = (void *)key;
+  data[0].mv_size = (size_t)value_size;
+  data[0].mv_data = (void *)payload;
+  data[1].mv_size = (size_t)count;
+  data[1].mv_data = NULL;
+  return (int32_t)mdb_cursor_put(
+      mb_cursor(cursor),
+      &k,
+      data,
+      (unsigned int)flags | MDB_MULTIPLE);
+}
+
 MOONBIT_FFI_EXPORT int32_t mb_lmdb_cursor_del(uint64_t cursor, uint32_t flags) {
   return (int32_t)mdb_cursor_del(mb_cursor(cursor), (unsigned int)flags);
 }

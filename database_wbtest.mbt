@@ -121,3 +121,34 @@ test "get_all_duplicates returns only one key's sorted values" {
     assert_eq(plain.get_all_duplicates(b"absent"), [])
   })
 }
+
+///|
+test "variable-length duplicate batch writes are atomic and sorted" {
+  with_env(fn(env, _dir) raise {
+    let tags = env.open_database(
+      name="tags",
+      flags=DbFlags::create() | DbFlags::dupsort(),
+    )
+    assert_eq(
+      tags.put_var_dup_batch(b"fruit", [b"gamma", b"alpha", b"beta"]),
+      3,
+    )
+    assert_eq(tags.get_all_duplicates(b"fruit"), [b"alpha", b"beta", b"gamma"])
+    assert_eq(tags.put_var_dup_batch(b"empty", []), 0)
+    assert_eq(tags.get_all_duplicates(b"empty"), [])
+    tags.put(b"dup", b"a")
+    let conflict = expect_lmdb_error(() => {
+      tags.put_var_dup_batch(
+        b"dup",
+        [b"b", b"a"],
+        flags=WriteFlags::no_dup_data(),
+      )
+    })
+    assert_true(conflict.is_key_exist())
+    assert_eq(tags.get_all_duplicates(b"dup"), [b"a"])
+    let txn = env.begin_write()
+    assert_eq(txn.put_var_dup_batch(tags, b"rolled", [b"x", b"yy"]), 2)
+    txn.abort()
+    assert_eq(tags.get_all_duplicates(b"rolled"), [])
+  })
+}

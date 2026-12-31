@@ -253,3 +253,58 @@ test "fixed-size duplicate batch reads page through duplicates" {
     txn.abort()
   })
 }
+
+///|
+test "fixed-size duplicate batch writes with MDB_MULTIPLE" {
+  with_env(fn(env, _dir) raise {
+    let db = env.open_database(
+      name="fixed",
+      flags=DbFlags::create() | DbFlags::dupsort() | DbFlags::dup_fixed(),
+    )
+    let values : Array[Bytes] = []
+    for i = 0; i < 500; i = i + 1 {
+      values.push(
+        Bytes::makei(4, j => {
+          if j == 0 {
+            b'\x00'
+          } else if j == 1 {
+            b'\x00'
+          } else if j == 2 {
+            (i / 256).to_byte()
+          } else {
+            (i % 256).to_byte()
+          }
+        }),
+      )
+    }
+    assert_eq(db.put_fixed_dup_batch(b"nums", values), 500)
+    assert_eq(db.get_all_duplicates(b"nums").length(), 500)
+    assert_eq(db.get_all_duplicates(b"nums")[0], b"\x00\x00\x00\x00")
+    assert_eq(db.get_all_duplicates(b"nums")[499], b"\x00\x00\x01\xf3")
+    // Batch write inside explicit transaction can be rolled back atomically.
+    let txn = env.begin_write()
+    assert_eq(txn.put_fixed_dup_batch(db, b"rolled", values), 500)
+    txn.abort()
+    assert_eq(db.get_all_duplicates(b"rolled"), [])
+    // Reject unpositioned/incorrect usage and invalid batch shapes.
+    let bad_shape = expect_lmdb_error(() => {
+      db.put_fixed_dup_batch(b"bad", [b"aa", b"bbb"])
+    })
+    assert_eq(bad_shape.code(), ERR_INVALID_ARGUMENT)
+    let empty = expect_lmdb_error(() => db.put_fixed_dup_batch(b"bad", []))
+    assert_eq(empty.code(), ERR_INVALID_ARGUMENT)
+    let plain = env.open_database(name="plain", flags=DbFlags::create())
+    let incompatible = expect_lmdb_error(() => {
+      plain.put_fixed_dup_batch(b"k", [b"aa", b"bb"])
+    })
+    assert_eq(incompatible.code(), MDB_INCOMPATIBLE)
+    let read_txn = env.begin_read()
+    let cur = read_txn.open_cursor(db)
+    let read_only = expect_lmdb_error(() => {
+      cur.put_fixed_dup_batch(b"x", [b"aa"])
+    })
+    assert_eq(read_only.code(), ERR_READ_ONLY)
+    cur.close()
+    read_txn.abort()
+  })
+}

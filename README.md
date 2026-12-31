@@ -42,9 +42,9 @@ env.close()
 ## API
 
 - `Environment`：`open` / `close`、`set_mapsize` / `set_max_dbs` / `set_max_readers`、`begin_read` / `begin_write`、`read_transaction` / `write_transaction`、`open_database`、`sync` / `copy`、`info` / `stat` / `reader_list`
-- `Transaction`：`put` / `get` / `get_all_duplicates` / `delete` / `delete_dup` / `clear` / `drop_database`、`begin_nested`、`reset` / `renew`（只读事务）、`open_cursor`、`stat`、`commit` / `abort`
-- `Database`：`put` / `get` / `get_all_duplicates` / `delete` / `contains` / `clear`、`put_string` / `get_string`、`stat`、`name`
-- `Cursor`：`first` / `last` / `next` / `prev`、`set` / `seek` / `get_both` / `current`、`put` / `delete` / `delete_all_duplicates` / `count` / `collect_all`、`get_fixed_dup_batch` / `next_fixed_dup_batch` / `prev_fixed_dup_batch`、`close`
+- `Transaction`：`put` / `put_fixed_dup_batch` / `put_var_dup_batch` / `get` / `get_all_duplicates` / `delete` / `delete_dup` / `clear` / `drop_database`、`begin_nested`、`reset` / `renew`（只读事务）、`open_cursor`、`stat`、`commit` / `abort`
+- `Database`：`put` / `put_fixed_dup_batch` / `put_var_dup_batch` / `get` / `get_all_duplicates` / `delete` / `contains` / `clear`、`put_string` / `get_string`、`stat`、`name`
+- `Cursor`：`first` / `last` / `next` / `prev`、`set` / `seek` / `get_both` / `current`、`put` / `put_fixed_dup_batch` / `put_var_dup_batch` / `delete` / `delete_all_duplicates` / `count` / `collect_all`、`get_fixed_dup_batch` / `next_fixed_dup_batch` / `prev_fixed_dup_batch`、`close`
 
 ## 构建与测试
 
@@ -63,6 +63,8 @@ moon run examples/basic --target native
 - 返回的 `Bytes` 是 MoonBit 拥有的副本，不依赖 LMDB 事务结束后的映射内存。
 - 同一线程默认只能有一个活跃事务；游标必须在所属事务提交或中止前关闭。
 - 已支持写事务内的嵌套事务；暂未暴露 `MDB_RESERVE`/`MDB_MULTIPLE`、自定义比较器、进程间通知等高级接口。
+
+- `put_var_dup_batch` 是逐条 `put` 的应用层封装，没有 LMDB 底层批量优化；定长值优先使用 `put_fixed_dup_batch`。
 
 ## 许可证
 

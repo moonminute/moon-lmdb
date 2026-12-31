@@ -42,6 +42,45 @@ pub fn Database::get(self : Database, key : Bytes) -> Bytes? raise LmdbError {
 }
 
 ///|
+/// Writes a batch of fixed-size duplicate values for one key in its own write
+/// transaction using `MDB_MULTIPLE`.
+pub fn Database::put_fixed_dup_batch(
+  self : Database,
+  key : Bytes,
+  values : Array[Bytes],
+  flags~ : WriteFlags = WriteFlags::none(),
+) -> Int32 raise LmdbError {
+  self.require_usable()
+  let txn = self.env.begin_write()
+  errdefer txn.abort_quiet()
+  let written = txn.put_fixed_dup_batch(self, key, values, flags~)
+  txn.commit()
+  written
+}
+
+///|
+/// Writes a batch of variable-length duplicate values for one key in its own
+/// write transaction by calling `put` once per value.
+///
+/// There is no corresponding LMDB batch optimization for variable-length
+/// duplicate values: this convenience method does not use `MDB_MULTIPLE`.
+/// The transaction commits on success and rolls back on error. For fixed-size
+/// values prefer `put_fixed_dup_batch`, which uses `MDB_MULTIPLE`.
+pub fn Database::put_var_dup_batch(
+  self : Database,
+  key : Bytes,
+  values : Array[Bytes],
+  flags~ : WriteFlags = WriteFlags::none(),
+) -> Int32 raise LmdbError {
+  self.require_usable()
+  let txn = self.env.begin_write()
+  errdefer txn.abort_quiet()
+  let written = txn.put_var_dup_batch(self, key, values, flags~)
+  txn.commit()
+  written
+}
+
+///|
 /// Returns all duplicate values for one key in sorted order.
 ///
 /// This only reads duplicates of the given key, not all keys in the database.

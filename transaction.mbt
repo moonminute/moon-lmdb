@@ -333,6 +333,49 @@ pub fn Transaction::get(
 }
 
 ///|
+/// Writes a batch of fixed-size duplicate values for one key using
+/// `MDB_MULTIPLE` and closes the temporary cursor before returning.
+pub fn Transaction::put_fixed_dup_batch(
+  self : Transaction,
+  db : Database,
+  key : Bytes,
+  values : Array[Bytes],
+  flags~ : WriteFlags = WriteFlags::none(),
+) -> Int32 raise LmdbError {
+  self.require_db(db)
+  self.require_writable()
+  let cur = self.open_cursor(db)
+  errdefer cur.close()
+  let written = cur.put_fixed_dup_batch(key, values, flags~)
+  cur.close()
+  written
+}
+
+///|
+/// Writes a batch of variable-length duplicate values for one key by calling
+/// `put` once per value inside this transaction.
+///
+/// There is no corresponding LMDB batch optimization for variable-length
+/// duplicate values: this convenience method does not use `MDB_MULTIPLE`.
+/// It returns the number of values submitted. On error inside this explicit
+/// transaction, abort the transaction to discard any earlier writes.
+pub fn Transaction::put_var_dup_batch(
+  self : Transaction,
+  db : Database,
+  key : Bytes,
+  values : Array[Bytes],
+  flags~ : WriteFlags = WriteFlags::none(),
+) -> Int32 raise LmdbError {
+  self.require_db(db)
+  self.require_writable()
+  let cur = self.open_cursor(db)
+  errdefer cur.close()
+  let written = cur.put_var_dup_batch(key, values, flags~)
+  cur.close()
+  written
+}
+
+///|
 /// Returns all duplicate values for one key in sorted order.
 ///
 /// This only reads duplicates of the given key, not all keys in the database.

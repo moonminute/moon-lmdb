@@ -189,6 +189,19 @@ extern "c" fn mb_lmdb_cursor_get_fixed_multiple(
 ) -> FixedArray[Bytes] = "mb_lmdb_cursor_get_fixed_multiple"
 
 ///|
+#borrow(key, payload)
+extern "c" fn mb_lmdb_cursor_put_fixed_multiple(
+  cursor : UInt64,
+  key : Bytes,
+  key_len : Int32,
+  payload : Bytes,
+  payload_len : Int32,
+  value_size : UInt32,
+  count : UInt32,
+  flags : UInt32,
+) -> Int32 = "mb_lmdb_cursor_put_fixed_multiple"
+
+///|
 extern "c" fn mb_lmdb_cursor_del(cursor : UInt64, flags : UInt32) -> Int32 = "mb_lmdb_cursor_del"
 
 ///|

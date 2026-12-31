@@ -213,6 +213,84 @@ pub fn Cursor::put(
 }
 
 ///|
+/// Writes a batch of fixed-size duplicate values for one key in a single
+/// `mdb_cursor_put(..., MDB_MULTIPLE)` call.
+///
+/// Requires a database opened with `DbFlags::dupsort() | DbFlags::dup_fixed()`.
+/// `values` must be non-empty and every value must have the same positive byte
+/// length. Returns the number of values submitted on success.
+pub fn Cursor::put_fixed_dup_batch(
+  self : Cursor,
+  key : Bytes,
+  values : Array[Bytes],
+  flags~ : WriteFlags = WriteFlags::none(),
+) -> Int32 raise LmdbError {
+  self.require_active()
+  if self.txn.read_only {
+    raise LmdbError::from_code(ERR_READ_ONLY)
+  }
+  if values.length() == 0 {
+    raise LmdbError(ERR_INVALID_ARGUMENT, "values must not be empty")
+  }
+  let value_size = values[0].length()
+  if value_size <= 0 {
+    raise LmdbError(ERR_INVALID_ARGUMENT, "values must not be empty")
+  }
+  for value in values {
+    if value.length() != value_size {
+      raise LmdbError(
+        ERR_INVALID_ARGUMENT,
+        "all values must have the same fixed-size length",
+      )
+    }
+  }
+  if values.length() > 0x7fff_ffff / value_size {
+    raise LmdbError(ERR_INVALID_ARGUMENT, "batch payload is too large")
+  }
+  let payload = Bytes::makei(values.length() * value_size, i => {
+    values[i / value_size][i % value_size]
+  })
+  check_rc(
+    mb_lmdb_cursor_put_fixed_multiple(
+      self.handle,
+      key,
+      key.length(),
+      payload,
+      payload.length(),
+      value_size.reinterpret_as_uint(),
+      values.length().reinterpret_as_uint(),
+      flags.bits(),
+    ),
+  )
+  values.length()
+}
+
+///|
+/// Writes a batch of variable-length duplicate values for one key by calling
+/// `put` once per value.
+///
+/// There is no corresponding LMDB batch optimization for variable-length
+/// duplicate values: this convenience method does not use `MDB_MULTIPLE`.
+/// It returns the number of values submitted (0 for an empty array). If an
+/// error occurs inside an explicit transaction, earlier values in the batch
+/// may already be written unless the caller aborts the transaction.
+pub fn Cursor::put_var_dup_batch(
+  self : Cursor,
+  key : Bytes,
+  values : Array[Bytes],
+  flags~ : WriteFlags = WriteFlags::none(),
+) -> Int32 raise LmdbError {
+  self.require_active()
+  if self.txn.read_only {
+    raise LmdbError::from_code(ERR_READ_ONLY)
+  }
+  for value in values {
+    self.put(key, value, flags~)
+  }
+  values.length()
+}
+
+///|
 /// Deletes the item at the current cursor position. Returns `false` when the
 /// cursor is not positioned on an item.
 pub fn Cursor::delete(self : Cursor) -> Bool raise LmdbError {
