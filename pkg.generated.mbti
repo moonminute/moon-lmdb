@@ -211,6 +211,8 @@ pub fn Transaction::is_active(Self) -> Bool
 pub fn Transaction::is_read_only(Self) -> Bool
 pub fn Transaction::open_cursor(Self, Database) -> Cursor raise LmdbError
 pub fn Transaction::put(Self, Database, Bytes, Bytes, flags? : WriteFlags) -> Unit raise LmdbError
+pub fn Transaction::renew(Self) -> Unit raise LmdbError
+pub fn Transaction::reset(Self) -> Unit raise LmdbError
 pub fn Transaction::stat(Self, Database) -> Stat raise LmdbError
 
 #derive(Eq, @debug.Debug)

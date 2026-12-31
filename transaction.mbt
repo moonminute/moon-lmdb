@@ -13,6 +13,7 @@ struct Transaction {
   mut open_cursors : Int32
   mut active_children : Int32
   parent : Transaction?
+  mut needs_renew : Bool
 }
 
 ///|
@@ -77,6 +78,40 @@ pub fn Transaction::is_read_only(self : Transaction) -> Bool {
 }
 
 ///|
+/// Ends the current snapshot of a read-only transaction while keeping its
+/// handle for `renew`. Raises `ERR_INVALID_ARGUMENT` for write transactions.
+/// The transaction is inactive until `renew` is called; `abort` frees the handle.
+pub fn Transaction::reset(self : Transaction) -> Unit raise LmdbError {
+  self.require_active()
+  if !self.read_only {
+    raise LmdbError(
+      ERR_INVALID_ARGUMENT,
+      "reset is only supported for read-only transactions",
+    )
+  }
+  if self.open_cursors > 0 {
+    raise LmdbError(
+      ERR_BUSY,
+      "close all cursors before resetting the transaction",
+    )
+  }
+  mb_lmdb_txn_reset(self.handle)
+  self.active = false
+  self.needs_renew = true
+}
+
+///|
+/// Reopens a reset read-only transaction, acquiring a fresh snapshot.
+pub fn Transaction::renew(self : Transaction) -> Unit raise LmdbError {
+  if self.handle == 0UL || !self.needs_renew {
+    raise LmdbError(ERR_INVALID_ARGUMENT, "transaction is not reset")
+  }
+  check_rc(mb_lmdb_txn_renew(self.handle))
+  self.needs_renew = false
+  self.active = true
+}
+
+///|
 /// Returns the transaction ID.
 pub fn Transaction::id(self : Transaction) -> UInt64 raise LmdbError {
   self.require_active()
@@ -118,6 +153,7 @@ pub fn Transaction::begin_nested(
     open_cursors: 0,
     active_children: 0,
     parent: Some(self),
+    needs_renew: false,
   }
 }
 
@@ -136,16 +172,18 @@ pub fn Transaction::commit(self : Transaction) -> Unit raise LmdbError {
   let handle = self.handle
   self.handle = 0UL
   self.active = false
+  self.needs_renew = false
   self.finish_bookkeeping()
   check_rc(mb_lmdb_txn_commit(handle))
 }
 
 ///|
 fn Transaction::abort_quiet(self : Transaction) -> Unit {
-  if self.active && self.open_cursors == 0 && self.active_children == 0 {
+  if self.handle != 0UL && self.open_cursors == 0 && self.active_children == 0 {
     let handle = self.handle
     self.handle = 0UL
     self.active = false
+    self.needs_renew = false
     self.finish_bookkeeping()
     mb_lmdb_txn_abort(handle)
   }
@@ -157,7 +195,7 @@ fn Transaction::abort_quiet(self : Transaction) -> Unit {
 /// Idempotent for an already finished transaction. Raises `ERR_BUSY` while
 /// cursors opened from it are still open or a nested child is active.
 pub fn Transaction::abort(self : Transaction) -> Unit raise LmdbError {
-  if !self.active {
+  if self.handle == 0UL {
     return
   }
   if self.open_cursors > 0 {

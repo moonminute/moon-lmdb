@@ -277,3 +277,52 @@ test "main database can be dropped" {
     assert_eq(reopened.get_string("m"), None)
   })
 }
+
+///|
+test "read transactions can be reset and renewed" {
+  with_env(fn(env, _dir) raise {
+    let db = env.open_database()
+    db.put_string("k", "v1")
+    let txn = env.begin_read()
+    assert_eq(txn.get(db, b"k"), Some(b"v1"))
+    txn.reset()
+    assert_false(txn.is_active())
+    let inactive = expect_lmdb_error(() => txn.get(db, b"k"))
+    assert_eq(inactive.code(), ERR_CLOSED)
+    let close_busy = expect_lmdb_error(() => env.close())
+    assert_eq(close_busy.code(), ERR_BUSY)
+    db.put_string("k", "v2")
+    txn.renew()
+    assert_true(txn.is_active())
+    assert_eq(txn.get(db, b"k"), Some(b"v2"))
+    txn.abort()
+    txn.abort()
+    let closed = expect_lmdb_error(() => txn.get(db, b"k"))
+    assert_eq(closed.code(), ERR_CLOSED)
+  })
+}
+
+///|
+test "reset and renew lifecycle guards" {
+  with_env(fn(env, _dir) raise {
+    let db = env.open_database()
+    let wtxn = env.begin_write()
+    let write_reset = expect_lmdb_error(() => wtxn.reset())
+    assert_eq(write_reset.code(), ERR_INVALID_ARGUMENT)
+    wtxn.abort()
+    let txn = env.begin_read()
+    let renew_before_reset = expect_lmdb_error(() => txn.renew())
+    assert_eq(renew_before_reset.code(), ERR_INVALID_ARGUMENT)
+    let cur = txn.open_cursor(db)
+    let reset_busy = expect_lmdb_error(() => txn.reset())
+    assert_eq(reset_busy.code(), ERR_BUSY)
+    cur.close()
+    txn.reset()
+    let reset_again = expect_lmdb_error(() => txn.reset())
+    assert_eq(reset_again.code(), ERR_CLOSED)
+    txn.renew()
+    txn.commit()
+    let renew_after_commit = expect_lmdb_error(() => txn.renew())
+    assert_eq(renew_after_commit.code(), ERR_INVALID_ARGUMENT)
+  })
+}

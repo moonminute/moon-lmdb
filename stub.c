@@ -288,6 +288,14 @@ MOONBIT_FFI_EXPORT int64_t mb_lmdb_txn_begin(
   return (int64_t)(uintptr_t)txn;
 }
 
+MOONBIT_FFI_EXPORT void mb_lmdb_txn_reset(uint64_t txn) {
+  mdb_txn_reset(mb_txn(txn));
+}
+
+MOONBIT_FFI_EXPORT int32_t mb_lmdb_txn_renew(uint64_t txn) {
+  return (int32_t)mdb_txn_renew(mb_txn(txn));
+}
+
 MOONBIT_FFI_EXPORT int32_t mb_lmdb_txn_commit(uint64_t txn) {
   return (int32_t)mdb_txn_commit(mb_txn(txn));
 }

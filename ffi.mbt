@@ -88,6 +88,12 @@ extern "c" fn mb_lmdb_txn_begin(
 ) -> Int64 = "mb_lmdb_txn_begin"
 
 ///|
+extern "c" fn mb_lmdb_txn_reset(txn : UInt64) -> Unit = "mb_lmdb_txn_reset"
+
+///|
+extern "c" fn mb_lmdb_txn_renew(txn : UInt64) -> Int32 = "mb_lmdb_txn_renew"
+
+///|
 extern "c" fn mb_lmdb_txn_commit(txn : UInt64) -> Int32 = "mb_lmdb_txn_commit"
 
 ///|

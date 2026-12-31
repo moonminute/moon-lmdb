@@ -346,6 +346,7 @@ pub fn Environment::begin(
     open_cursors: 0,
     active_children: 0,
     parent: None,
+    needs_renew: false,
   }
 }
 
