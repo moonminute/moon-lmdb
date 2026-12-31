@@ -78,7 +78,11 @@ extern "c" fn mb_lmdb_reader_check(env : UInt64) -> Int64 = "mb_lmdb_reader_chec
 extern "c" fn mb_lmdb_env_info(env : UInt64) -> FixedArray[UInt64] = "mb_lmdb_env_info"
 
 ///|
-extern "c" fn mb_lmdb_txn_begin(env : UInt64, flags : UInt32) -> Int64 = "mb_lmdb_txn_begin"
+extern "c" fn mb_lmdb_txn_begin(
+  env : UInt64,
+  parent : UInt64,
+  flags : UInt32,
+) -> Int64 = "mb_lmdb_txn_begin"
 
 ///|
 extern "c" fn mb_lmdb_txn_commit(txn : UInt64) -> Int32 = "mb_lmdb_txn_commit"

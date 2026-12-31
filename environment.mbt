@@ -297,9 +297,17 @@ pub fn Environment::begin(
     raise LmdbError::from_code(ERR_READ_ONLY)
   }
   let txn_flags = if read_only { 0x20000U } else { 0U }
-  let handle = check_i64(mb_lmdb_txn_begin(self.handle, txn_flags))
+  let handle = check_i64(mb_lmdb_txn_begin(self.handle, 0UL, txn_flags))
   self.active_txns += 1
-  Transaction::{ env: self, handle, active: true, read_only, open_cursors: 0, }
+  Transaction::{
+    env: self,
+    handle,
+    active: true,
+    read_only,
+    open_cursors: 0,
+    active_children: 0,
+    parent: None,
+  }
 }
 
 ///|

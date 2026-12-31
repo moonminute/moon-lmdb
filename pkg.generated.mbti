@@ -188,6 +188,7 @@ pub(all) struct Stat {
 
 type Transaction
 pub fn Transaction::abort(Self) -> Unit raise LmdbError
+pub fn Transaction::begin_nested(Self) -> Self raise LmdbError
 pub fn Transaction::clear(Self, Database) -> Unit raise LmdbError
 pub fn Transaction::commit(Self) -> Unit raise LmdbError
 pub fn Transaction::database_flags(Self, Database) -> DbFlags raise LmdbError

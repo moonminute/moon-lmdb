@@ -11,12 +11,17 @@ struct Transaction {
   mut active : Bool
   read_only : Bool
   mut open_cursors : Int32
+  mut active_children : Int32
+  parent : Transaction?
 }
 
 ///|
 fn Transaction::require_active(self : Transaction) -> Unit raise LmdbError {
   if !self.active || self.handle == 0UL {
     raise LmdbError::from_code(ERR_CLOSED)
+  }
+  if self.active_children > 0 {
+    raise LmdbError(ERR_BUSY, "transaction has an active child transaction")
   }
 }
 
@@ -76,8 +81,47 @@ pub fn Transaction::id(self : Transaction) -> UInt64 raise LmdbError {
 }
 
 ///|
+fn Transaction::finish_bookkeeping(self : Transaction) -> Unit {
+  match self.parent {
+    Some(parent) => parent.active_children -= 1
+    None => ()
+  }
+  self.env.active_txns -= 1
+}
+
+///|
+/// Begins a nested read-write transaction inside this write transaction.
+///
+/// Nested transactions must be write transactions. Changes are visible to the
+/// parent after the child commits and become durable only when the outermost
+/// transaction commits. While a child is active, operations on the parent
+/// (including `commit` and `abort`) raise `ERR_BUSY`; finish the child first.
+pub fn Transaction::begin_nested(
+  self : Transaction,
+) -> Transaction raise LmdbError {
+  self.require_active()
+  if self.read_only {
+    raise LmdbError::from_code(ERR_READ_ONLY)
+  }
+  let env = self.env
+  let handle = check_i64(mb_lmdb_txn_begin(env.handle, self.handle, 0U))
+  self.active_children += 1
+  env.active_txns += 1
+  Transaction::{
+    env,
+    handle,
+    active: true,
+    read_only: false,
+    open_cursors: 0,
+    active_children: 0,
+    parent: Some(self),
+  }
+}
+
+///|
 /// Commits the transaction. The transaction is finished even if the commit
-/// fails. Raises `ERR_BUSY` while cursors opened from it are still open.
+/// fails. Raises `ERR_BUSY` while cursors opened from it are still open or
+/// while a nested child transaction is active.
 pub fn Transaction::commit(self : Transaction) -> Unit raise LmdbError {
   self.require_active()
   if self.open_cursors > 0 {
@@ -89,17 +133,17 @@ pub fn Transaction::commit(self : Transaction) -> Unit raise LmdbError {
   let handle = self.handle
   self.handle = 0UL
   self.active = false
-  self.env.active_txns -= 1
+  self.finish_bookkeeping()
   check_rc(mb_lmdb_txn_commit(handle))
 }
 
 ///|
 fn Transaction::abort_quiet(self : Transaction) -> Unit {
-  if self.active && self.open_cursors == 0 {
+  if self.active && self.open_cursors == 0 && self.active_children == 0 {
     let handle = self.handle
     self.handle = 0UL
     self.active = false
-    self.env.active_txns -= 1
+    self.finish_bookkeeping()
     mb_lmdb_txn_abort(handle)
   }
 }
@@ -108,7 +152,7 @@ fn Transaction::abort_quiet(self : Transaction) -> Unit {
 /// Aborts the transaction and discards its changes.
 ///
 /// Idempotent for an already finished transaction. Raises `ERR_BUSY` while
-/// cursors opened from it are still open.
+/// cursors opened from it are still open or a nested child is active.
 pub fn Transaction::abort(self : Transaction) -> Unit raise LmdbError {
   if !self.active {
     return
@@ -117,6 +161,12 @@ pub fn Transaction::abort(self : Transaction) -> Unit raise LmdbError {
     raise LmdbError(
       ERR_BUSY,
       "close all cursors before aborting the transaction",
+    )
+  }
+  if self.active_children > 0 {
+    raise LmdbError(
+      ERR_BUSY,
+      "finish nested transactions before aborting the transaction",
     )
   }
   self.abort_quiet()

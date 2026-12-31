@@ -42,7 +42,7 @@ env.close()
 ## API
 
 - `Environment`：`open` / `close`、`set_mapsize` / `set_max_dbs` / `set_max_readers`、`begin_read` / `begin_write`、`read_transaction` / `write_transaction`、`open_database`、`sync` / `copy`、`info` / `stat`
-- `Transaction`：`put` / `get` / `delete` / `delete_dup` / `clear`、`open_cursor`、`stat`、`commit` / `abort`
+- `Transaction`：`put` / `get` / `delete` / `delete_dup` / `clear`、`begin_nested`、`open_cursor`、`stat`、`commit` / `abort`
 - `Database`：`put` / `get` / `delete` / `contains` / `clear`、`put_string` / `get_string`、`stat`、`name`
 - `Cursor`：`first` / `last` / `next` / `prev`、`set` / `seek` / `get_both` / `current`、`put` / `delete` / `count` / `collect_all`、`close`
 
@@ -62,7 +62,7 @@ moon run examples/basic --target native
 
 - 返回的 `Bytes` 是 MoonBit 拥有的副本，不依赖 LMDB 事务结束后的映射内存。
 - 同一线程默认只能有一个活跃事务；游标必须在所属事务提交或中止前关闭。
-- 暂未暴露嵌套事务、`MDB_RESERVE`/`MDB_MULTIPLE`、自定义比较器、进程间通知等高级接口。
+- 已支持写事务内的嵌套事务；暂未暴露 `MDB_RESERVE`/`MDB_MULTIPLE`、自定义比较器、进程间通知等高级接口。
 
 ## 许可证
 

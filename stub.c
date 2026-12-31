@@ -221,9 +221,17 @@ MOONBIT_FFI_EXPORT int64_t *mb_lmdb_env_info(uint64_t env) {
   return out;
 }
 
-MOONBIT_FFI_EXPORT int64_t mb_lmdb_txn_begin(uint64_t env, uint32_t flags) {
+MOONBIT_FFI_EXPORT int64_t mb_lmdb_txn_begin(
+    uint64_t env,
+    uint64_t parent,
+    uint32_t flags) {
   MDB_txn *txn = NULL;
-  int rc = mdb_txn_begin(mb_env(env), NULL, (unsigned int)flags, &txn);
+  MDB_txn *parent_txn = parent == 0 ? NULL : mb_txn(parent);
+  int rc = mdb_txn_begin(
+      mb_env(env),
+      parent_txn,
+      (unsigned int)flags,
+      &txn);
   if (rc != 0) {
     return (int64_t)rc;
   }

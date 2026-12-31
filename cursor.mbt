@@ -12,6 +12,9 @@ fn Cursor::require_active(self : Cursor) -> Unit raise LmdbError {
   if self.closed || self.handle == 0UL || !self.txn.active {
     raise LmdbError::from_code(ERR_CLOSED)
   }
+  if self.txn.active_children > 0 {
+    raise LmdbError(ERR_BUSY, "transaction has an active child transaction")
+  }
 }
 
 ///|
